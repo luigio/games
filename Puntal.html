@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puntal</title>
+    <style>
+        html, body { margin:0;padding:0;height:100vh;width:100vw;overflow:hidden;background-color:#f0f0f0;display:flex;justify-content:center;align-items:center; }
+        .game-container { display:flex;flex-direction:column;width:100vw;max-width:100%; }
+        .header { width:min(100vw,calc(100vh - 100px));height:50px;position:relative;display:flex;justify-content:space-between;align-items:center;margin:0 auto;overflow:visible; }
+        .status-left { font-family:Arial,sans-serif;font-size:1.2em;display:flex;align-items:center;white-space:nowrap;position:absolute;left:0;z-index:1;padding-right:0.5em; }
+        .controls-right { font-family:Arial,sans-serif;display:flex;align-items:center;white-space:nowrap;position:absolute;right:0;z-index:1;gap:0.5em; }
+        .board-container { display:flex;justify-content:center;align-items:center;width:100%;background-color:#f0f0f0; }
+        .footer { width:100%;height:50px;display:flex;justify-content:center;align-items:center; }
+        .board { width:min(100vw,calc(100vh - 100px));height:min(100vw,calc(100vh - 100px));background-color:#d9a359;position:relative;display:flex;justify-content:center;align-items:center; }
+        #last-move-text { font-family:Arial,sans-serif;font-size:1.2em;white-space:nowrap; }
+        #copy-move { font-size:1.2em;padding:0;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center; }
+        .copy-icon { width:1em;height:1em;vertical-align:middle; }
+        #copy-move:hover .copy-icon path { fill:#555; }
+        .grid { display:grid;width:100%;height:100%;position:relative; }
+        .lines { position:absolute;width:100%;height:100%;z-index:0; }
+        .point { position:relative;cursor:pointer; }
+        .stone { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:100%;border-radius:50%;box-sizing:border-box; }
+        .black { background:black; }
+        .white { background:white;border:2px solid black; }
+        .point.last-move::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:red;z-index:3; }
+        .replay-controls { display:flex;flex-wrap:nowrap;width:100%;gap:0.5em;overflow:hidden;justify-content:center; }
+        .replay-controls button,.replay-controls select { flex:0 1 auto;padding:0.3em 0.5em;font-size:1em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease;min-width:0;text-overflow:clip;overflow:hidden;white-space:nowrap;max-width:100px; }
+        button,select { font-size:1em;padding:0.3em 0.5em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease; }
+        button:not(:disabled):hover,select:hover { background:#FFF5E9; }
+        select { cursor:pointer;text-align:center; }
+        .replay-controls button:disabled { cursor:not-allowed;opacity:0.5; }
+        .stone-icon { width:1em;height:1em;vertical-align:middle;margin-right:0.5em; }
+        #message { font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
+        #random-button { flex:0 1 auto;min-width:0; }
+        #bot-reply-button { flex:0 1 auto;min-width:0;max-width:8em; }
+        .sq { padding:0 !important; display:flex !important; align-items:center; justify-content:center; flex-shrink:0; }
+        #save-options, #load-options { flex:0 1 auto;min-width:0;text-align:center; }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <div class="status-left" id="turn-status"></div>
+        <div id="naked-status" style="font-family:Arial,sans-serif;font-size:1.2em;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);z-index:1;display:none;align-items:center;"></div>
+        <div class="controls-right">
+            <div id="last-move-display" style="display:flex;align-items:center;gap:0.5em;">
+                <span id="last-move-text"></span>
+                <button id="copy-move" title="Copy last move" style="display:none;">
+                    <svg class="copy-icon" viewBox="0 0 24 24"><path fill="black" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1z"/></svg>
+                </button>
+            </div>
+            <button id="hold-button" onmousedown="hold()" style="display:none;">Hold</button>
+        </div>
+    </div>
+    <div class="board-container">
+        <div class="board" id="board">
+            <div class="lines" id="lines"></div>
+            <div class="grid" id="grid"></div>
+        </div>
+        <div id="message"></div>
+    </div>
+    <div class="footer">
+        <div class="replay-controls">
+            <button class="sq" onmousedown="replayStart()" title="Go to start" data-tooltip="Go to start"><<</button>
+            <button class="sq" onmousedown="replayBack()" title="Previous move" data-tooltip="Previous move"><</button>
+            <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
+            <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
+            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game" data-tooltip="Generate random game" data-tooltip-alt="Stop generation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply" data-tooltip="Bot reply is OFF" data-tooltip-alt="Bot reply is ON"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
+            <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
+                <option value="" disabled selected hidden>Save</option>
+                <option value="file">To file</option>
+                <option value="clipboard">To clipboard</option>
+                <option value="link">To link</option>
+            </select>
+            <select id="load-options" onchange="handleLoad()" data-tooltip="Load game">
+                <option value="" disabled selected hidden>Load</option>
+                <option value="file">From file</option>
+                <option value="clipboard">From clipboard</option>
+                <option value="link">From link</option>
+            </select>
+            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size">
+                <option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
+                <option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option>
+                <option value="9">9×9</option><option value="10">10×10</option><option value="11">11×11</option>
+                <option value="12">12×12</option><option value="13" selected>13×13</option><option value="14">14×14</option>
+                <option value="15">15×15</option><option value="16">16×16</option><option value="17">17×17</option>
+                <option value="18">18×18</option><option value="19">19×19</option>
+            </select>
+            <input type="file" id="load-input" style="display:none;" accept=".txt" onchange="loadGame(event)">
+        </div>
+    </div>
+</div>
+
+<script>
+    let SIZE = parseInt(document.getElementById('board-size').value);
+    let board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+    let turn = 0; // 0=Black, 1=White
+    let lastMoveX = null, lastMoveY = null;
+    let gameHistory = [];
+    let currentMoveIndex = -1;
+    let isGenerating = false, generationInterval = null;
+    let botReply = false;
+    let gameOver = false, blackWins = false, whiteWins = false;
+
+    // Puntal state
+    // Spaces are the 2x2 squares between four points; space (r,c) has corner points
+    // (r,c) (r,c+1) (r+1,c) (r+1,c+1).  Kings sit on spaces: kings[color] = [r,c] or null
+    // (a king that has not been placed yet is off the board).
+    let kings = [null, null];
+    // Lines drawn by kings leaving crosscuts: [x1,y1,x2,y2,color]
+    let lines = [];
+    // King destination chosen this turn but not yet committed (committed when the stone is placed)
+    let pendingKing = null;
+
+    const blackStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="black"/></svg>`;
+    const whiteStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="white" stroke="black" stroke-width="5"/></svg>`;
+
+    // ── Puntal core logic ──
+
+    // A crosscut: all four corners occupied, each color holding one diagonal.
+    function isCrosscut(r, c) {
+        const a = board[r][c], b = board[r][c+1], cv = board[r+1][c], d = board[r+1][c+1];
+        return a !== null && b !== null && cv !== null && d !== null && a !== b && a === d && b === cv;
+    }
+
+    function hasLineAt(r, c) {
+        return lines.some(l => Math.min(l[0], l[2]) === r && Math.min(l[1], l[3]) === c);
+    }
+
+    function hasKingAt(r, c) {
+        return kings.some(k => k && k[0] === r && k[1] === c);
+    }
+
+    // A space is empty if it holds neither a king nor a line.
+    function spaceEmpty(r, c) {
+        if (r < 0 || r >= SIZE-1 || c < 0 || c >= SIZE-1) return false;
+        return !hasKingAt(r, c) && !hasLineAt(r, c);
+    }
+
+    // The diagonal of `color` in the crosscut at space (r,c), as a line record.
+    function crosscutLine(r, c, color) {
+        if (board[r][c] === color) return [r, c, r+1, c+1, color];
+        return [r, c+1, r+1, c, color];
+    }
+
+    function boardFull() {
+        for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++)
+            if (board[x][y] === null) return false;
+        return true;
+    }
+
+    // Execute a full turn for the current player: optional king move to space kd=[r,c],
+    // then stone placement at (x,y).  When the board is full of stones there is no
+    // stone to place (x === null) and the king move is the whole turn.  If the king leaves the center of a crosscut, its
+    // owner's two stones in that crosscut are joined by a line first.
+    // Switches turn and records history.  Does not render.
+    function commitMove(x, y, kd) {
+        const player = turn;
+        if (kd) {
+            const k = kings[player];
+            if (k && isCrosscut(k[0], k[1])) lines.push(crosscutLine(k[0], k[1], player));
+            kings[player] = [kd[0], kd[1]];
+        }
+        if (x !== null) {
+            board[x][y] = player;
+            setLastMoveMarker(x, y);
+        } else clearLastMoveMarker();
+        turn = turn === 0 ? 1 : 0;
+        const state = saveGameState();
+        state.initialX = x; state.initialY = y; state.lastWasPieSwap = false;
+        state.kd = kd ? [kd[0], kd[1]] : null; state.kdColor = player;
+        if (currentMoveIndex < gameHistory.length - 1)
+            gameHistory = gameHistory.slice(0, currentMoveIndex + 1);
+        gameHistory.push(state); currentMoveIndex++;
+        blackWins = state.blackWins; whiteWins = state.whiteWins; gameOver = state.gameOver;
+    }
+
+    function emptyPoints() {
+        const valid = [];
+        for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++)
+            if (board[x][y] === null) valid.push([x, y]);
+        return valid;
+    }
+
+    // A space can still become a crosscut if its stones so far fit one of the two
+    // alternating patterns (stones are never removed, so otherwise it never can).
+    function canBecomeCrosscut(r, c) {
+        const corners = [board[r][c], board[r][c+1], board[r+1][c], board[r+1][c+1]]; // TL TR BL BR
+        return [[0, 1, 1, 0], [1, 0, 0, 1]].some(p => corners.every((v, i) => v === null || v === p[i]));
+    }
+
+    // A mason may move only to an empty space that can still become a crosscut.
+    function kingMoveAllowed(r, c) {
+        return spaceEmpty(r, c) && canBecomeCrosscut(r, c);
+    }
+
+    function legalKingSpaces() {
+        return emptySpaces().filter(([r, c]) => kingMoveAllowed(r, c));
+    }
+
+    function emptySpaces() {
+        const valid = [];
+        for (let r = 0; r < SIZE-1; r++) for (let c = 0; c < SIZE-1; c++)
+            if (spaceEmpty(r, c)) valid.push([r, c]);
+        return valid;
+    }
+
+    // Bot move heuristic (used by the bot and the random-game generator for the player to move):
+    //  - The stone always comes first: it is a uniformly random empty point, and nothing about
+    //    the mason can change that choice.
+    //  - Then the mason: it moves if it stands on a space that can no longer become a
+    //    crosscut ("dead"), otherwise with 30% probability.  The destination is a random legal
+    //    space that can still become a crosscut after the chosen stone is placed (mason moves
+    //    precede the stone).  If there is no such space, the mason stays put; in particular a
+    //    dead mason only moves if the chosen stone leaves it a destination.
+    //  - On a full board there is no stone and the (mandatory) mason move goes to a random
+    //    legal space.
+    // Returns {x, y, kd} (x, y null when there is no stone to place) or null if no move exists.
+    function botChooseMove() {
+        const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+        const spaces = legalKingSpaces();
+        const pts = emptyPoints();
+        if (pts.length === 0) return spaces.length ? { x: null, y: null, kd: pick(spaces) } : null;
+
+        const [x, y] = pick(pts);
+        const k = kings[turn];
+        const dead = !!(k && !canBecomeCrosscut(k[0], k[1]));
+        if (dead || Math.random() < 0.3) {
+            board[x][y] = turn; // temporarily place the stone
+            const good = spaces.filter(([r, c]) => canBecomeCrosscut(r, c));
+            board[x][y] = null;
+            if (good.length) return { x, y, kd: pick(good) };
+        }
+        return { x, y, kd: null };
+    }
+
+    function cancelPending() {
+        if (!pendingKing) return;
+        pendingKing = null;
+        clearMessage();
+        renderBoard();
+    }
+
+    // ── Board / state management ──
+
+    function initBoard() {
+        const gridDiv = document.getElementById('grid');
+        gridDiv.innerHTML = '';
+        const linesDiv = document.getElementById('lines');
+        linesDiv.innerHTML = '';
+
+        const canvas = document.createElement('canvas');
+        const boardSize = document.getElementById('board').offsetWidth;
+        canvas.width = boardSize; canvas.height = boardSize;
+        const ctx = canvas.getContext('2d');
+        const cellSize = boardSize / SIZE;
+
+        gridDiv.style.gridTemplateColumns = `repeat(${SIZE}, 1fr)`;
+        gridDiv.style.gridTemplateRows    = `repeat(${SIZE}, 1fr)`;
+        gridDiv.onmousedown = onBoardMouseDown;
+
+        for (let i = 0; i < SIZE; i++) {
+            for (let j = 0; j < SIZE; j++) {
+                const point = document.createElement('div');
+                point.className = 'point';
+                point.dataset.x = i; point.dataset.y = j;
+                point.appendChild(document.createElement('div')).className = 'stone';
+                gridDiv.appendChild(point);
+            }
+        }
+
+        ctx.strokeStyle = 'black'; ctx.lineWidth = 1;
+        for (let i = 0; i < SIZE; i++) {
+            const pos = cellSize/2 + i*cellSize;
+            ctx.beginPath(); ctx.moveTo(pos, cellSize/2); ctx.lineTo(pos, boardSize-cellSize/2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cellSize/2, pos); ctx.lineTo(boardSize-cellSize/2, pos); ctx.stroke();
+        }
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'black';
+        ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2); ctx.lineTo(boardSize-cellSize/2, cellSize/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cellSize/2, boardSize-cellSize/2); ctx.lineTo(boardSize-cellSize/2, boardSize-cellSize/2); ctx.stroke();
+        ctx.strokeStyle = 'white';
+        ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2); ctx.lineTo(cellSize/2, boardSize-cellSize/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(boardSize-cellSize/2, cellSize/2); ctx.lineTo(boardSize-cellSize/2, boardSize-cellSize/2); ctx.stroke();
+
+        {
+            const e = ctx.lineWidth / 2;
+            const h = cellSize / 2;
+            const W = boardSize;
+            function tri(color, x1,y1, x2,y2, x3,y3) {
+                ctx.fillStyle = color;
+                ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3);
+                ctx.closePath(); ctx.fill();
+            }
+            tri('black', h-e,h-e, h+e,h-e, h+e,h+e);
+            tri('white', h-e,h-e, h-e,h+e, h+e,h+e);
+            tri('black', W-h-e,h-e, W-h+e,h-e, W-h-e,h+e);
+            tri('white', W-h+e,h-e, W-h+e,h+e, W-h-e,h+e);
+            tri('black', h-e,W-h+e, h+e,W-h+e, h+e,W-h-e);
+            tri('white', h-e,W-h-e, h+e,W-h-e, h-e,W-h+e);
+            tri('black', W-h-e,W-h+e, W-h+e,W-h+e, W-h-e,W-h-e);
+            tri('white', W-h+e,W-h-e, W-h+e,W-h+e, W-h-e,W-h-e);
+        }
+
+        linesDiv.appendChild(canvas);
+        updateStatus(); updateLastMoveDisplay(); updateButtonTooltips(); adjustHeaderLayout();
+    }
+
+    // Clicking near the corner shared by four points selects that space (for the king);
+    // anywhere else selects the point under the cursor (for a stone).
+    function onBoardMouseDown(e) {
+        const rect = document.getElementById('grid').getBoundingClientRect();
+        const cell = rect.width / SIZE;
+        const fx = (e.clientX - rect.left) / cell, fy = (e.clientY - rect.top) / cell;
+        const cc = Math.round(fx), cr = Math.round(fy);
+        if (cc >= 1 && cc <= SIZE-1 && cr >= 1 && cr <= SIZE-1 && Math.hypot(fx-cc, fy-cr) < 0.2) {
+            spaceClick(cr-1, cc-1);
+            return;
+        }
+        const j = Math.floor(fx), i = Math.floor(fy);
+        if (i >= 0 && i < SIZE && j >= 0 && j < SIZE) play(i, j);
+    }
+
+    function saveGameState() {
+        const bWins = checkWin(0), wWins = checkWin(1);
+        return { board: board.map(r=>[...r]), lines: lines.map(l=>[...l]),
+                 kings: kings.map(k=>k?[...k]:null), turn, lastMoveX, lastMoveY,
+                 gameOver: bWins||wWins, blackWins: bWins, whiteWins: wWins, lastWasPieSwap: false };
+    }
+
+    function loadGameState(state) {
+        board = state.board.map(r=>[...r]);
+        lines = state.lines.map(l=>[...l]);
+        kings = state.kings.map(k=>k?[...k]:null);
+        turn = (state.turn !== undefined) ? state.turn : (currentMoveIndex%2===0 ? 0 : 1);
+        lastMoveX = state.lastMoveX; lastMoveY = state.lastMoveY;
+        blackWins = state.blackWins; whiteWins = state.whiteWins; gameOver = state.gameOver;
+        renderBoard(); updateStatus(); updateLastMoveDisplay();
+    }
+
+    function resetGame(newSize) {
+        SIZE = newSize;
+        board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+        lines = []; kings = [null, null]; pendingKing = null;
+        turn = 0; lastMoveX = null; lastMoveY = null;
+        gameOver = false; blackWins = false; whiteWins = false;
+        const init = saveGameState();
+        init.turn = 0; init.initialX = null; init.initialY = null; init.kd = null;
+        gameHistory = [init]; currentMoveIndex = 0;
+        clearMessage(); initBoard(); renderBoard(); updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function changeBoardSize() {
+        resetGame(parseInt(document.getElementById('board-size').value));
+    }
+
+    function clearLastMoveMarker() {
+        if (lastMoveX!==null && lastMoveY!==null)
+            document.getElementsByClassName('point')[lastMoveX*SIZE+lastMoveY].classList.remove('last-move');
+        lastMoveX = null; lastMoveY = null;
+    }
+
+    function setLastMoveMarker(x, y) {
+        clearLastMoveMarker();
+        document.getElementsByClassName('point')[x*SIZE+y].classList.add('last-move');
+        lastMoveX = x; lastMoveY = y;
+    }
+
+    function setMessage(msg) { document.getElementById('message').textContent = msg; }
+    function clearMessage()  { document.getElementById('message').textContent = ''; }
+
+    // Stones joined to (x,y) for the win check: orthogonal neighbours, the other end of a
+    // line of this color, and, if this color's king stands on a space that has (x,y) as a
+    // corner, every other stone of this color on that space's corners (the king links them).
+    function neighborsOf(x, y, color) {
+        const n = [[x,y+1],[x+1,y],[x,y-1],[x-1,y]];
+        for (const l of lines) {
+            if (l[4] !== color) continue;
+            if (l[0]===x && l[1]===y) n.push([l[2],l[3]]);
+            else if (l[2]===x && l[3]===y) n.push([l[0],l[1]]);
+        }
+        const k = kings[color];
+        if (k && x >= k[0] && x <= k[0]+1 && y >= k[1] && y <= k[1]+1) {
+            for (const [cx, cy] of [[k[0],k[1]],[k[0],k[1]+1],[k[0]+1,k[1]],[k[0]+1,k[1]+1]])
+                if ((cx !== x || cy !== y) && board[cx][cy] === color) n.push([cx, cy]);
+        }
+        return n;
+    }
+
+    function getChain(x, y, color, visited=new Set()) {
+        if (x<0||x>=SIZE||y<0||y>=SIZE||visited.has(`${x},${y}`)||board[x][y]!==color) return [];
+        visited.add(`${x},${y}`);
+        const chain = [[x,y]];
+        for (const [nx,ny] of neighborsOf(x,y,color)) chain.push(...getChain(nx,ny,color,visited));
+        return chain;
+    }
+
+    function checkWin(color) {
+        const visited = new Set();
+        if (color===0) { // Black: top row → bottom row
+            for (let y=0;y<SIZE;y++)
+                if (board[0][y]===0&&!visited.has(`0,${y}`))
+                    if (getChain(0,y,0,visited).some(([x])=>x===SIZE-1)) return true;
+        } else { // White: left col → right col
+            for (let x=0;x<SIZE;x++)
+                if (board[x][0]===1&&!visited.has(`${x},0`))
+                    if (getChain(x,0,1,visited).some(([,y])=>y===SIZE-1)) return true;
+        }
+        return false;
+    }
+
+    function renderBoard() {
+        const points = document.getElementsByClassName('point');
+        for (let i=0;i<SIZE;i++) for (let j=0;j<SIZE;j++) {
+            const point = points[i*SIZE+j];
+            const stone = point.firstChild;
+            stone.className = 'stone';
+            if (board[i][j]===0) stone.classList.add('black');
+            else if (board[i][j]===1) stone.classList.add('white');
+            if (i===lastMoveX&&j===lastMoveY&&!pendingKing) point.classList.add('last-move');
+            else point.classList.remove('last-move');
+        }
+        renderNakedDiagLines();
+    }
+
+    // Kings look like stones, scaled down so that a king at the center of a space just
+    // touches the four stones around it (stone radius 0.5 cell, center distance
+    // sqrt(1/2) cells).  White kings keep the 2px black contour of white stones (drawn
+    // inside the outer radius, like the border-box border); the red marker has the same
+    // size ratio to the king as the stone's marker has to the stone (22% of the diameter).
+    function drawKing(svg, cellSize, r, c, col, marked) {
+        const cx = (c + 1) * cellSize, cy = (r + 1) * cellSize;
+        const R = cellSize * (Math.SQRT1_2 - 0.5);
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        const disc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        disc.setAttribute('cx', cx); disc.setAttribute('cy', cy);
+        if (col === 0) {
+            disc.setAttribute('r', R);
+            disc.setAttribute('fill', 'black');
+        } else {
+            disc.setAttribute('r', R - 1);
+            disc.setAttribute('fill', 'white');
+            disc.setAttribute('stroke', 'black');
+            disc.setAttribute('stroke-width', '2');
+        }
+        g.appendChild(disc);
+        if (marked) {
+            const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
+            dot.setAttribute('r', 0.22 * R);
+            dot.setAttribute('fill', 'red');
+            g.appendChild(dot);
+        }
+        svg.appendChild(g);
+    }
+
+    // Draws the lines and kings overlay.
+    function renderNakedDiagLines() {
+        const boardEl = document.getElementById('board');
+        const boardSize = boardEl.offsetWidth;
+        const cellSize = boardSize / SIZE;
+        let svg = document.getElementById('naked-diag-svg');
+        if (!svg) {
+            svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.id = 'naked-diag-svg';
+            svg.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none;';
+            boardEl.appendChild(svg);
+        }
+        svg.setAttribute('width', boardSize);
+        svg.setAttribute('height', boardSize);
+        svg.innerHTML = '';
+
+        // While a king move is pending, preview the line the king leaves behind when it
+        // departs a crosscut (it is committed with the move, and vanishes if cancelled).
+        const drawLines = lines.slice();
+        if (pendingKing && kings[turn] && isCrosscut(kings[turn][0], kings[turn][1]))
+            drawLines.push(crosscutLine(kings[turn][0], kings[turn][1], turn));
+
+        for (const l of drawLines) {
+            const [x1, y1, x2, y2, col] = l;
+            // Black stones get white lines/dots; white stones get black lines/dots
+            const strokeColor = col === 0 ? 'white' : 'black';
+            const px1 = (y1 + 0.5) * cellSize, py1 = (x1 + 0.5) * cellSize;
+            const px2 = (y2 + 0.5) * cellSize, py2 = (x2 + 0.5) * cellSize;
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', px1); line.setAttribute('y1', py1);
+            line.setAttribute('x2', px2); line.setAttribute('y2', py2);
+            line.setAttribute('stroke', strokeColor);
+            line.setAttribute('stroke-width', '2');
+            svg.appendChild(line);
+
+            for (const [px, py] of [[px1, py1], [px2, py2]]) {
+                const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                dot.setAttribute('cx', px); dot.setAttribute('cy', py);
+                dot.setAttribute('r', '2');
+                dot.setAttribute('fill', strokeColor);
+                svg.appendChild(dot);
+            }
+        }
+
+        // Red marker on the king that moved last (destination only); hidden while the
+        // player has a king move pending, restored if it is cancelled
+        const cur = gameHistory[currentMoveIndex];
+        for (let col = 0; col <= 1; col++) {
+            const k = kings[col];
+            if (!k) continue;
+            if (pendingKing && col === turn) continue; // this king is being moved: hide it at its old space
+            const justMoved = !!(cur && cur.kd && cur.kdColor === col && !pendingKing);
+            drawKing(svg, cellSize, k[0], k[1], col, justMoved);
+        }
+        if (pendingKing) drawKing(svg, cellSize, pendingKing[0], pendingKing[1], turn, true);
+    }
+
+    // ── Play ──
+
+    function afterMove() {
+        renderBoard(); updateStatus();
+        updateReplayButtons(); updateLastMoveDisplay();
+        if (!gameOver) setTimeout(makeBotReply, 0);
+    }
+
+    // Choose (or un-choose) the space the king will move to this turn.
+    function spaceClick(r, c) {
+        if (gameOver) { setMessage("Game is over!"); return; }
+        if (isGenerating) return;
+        if (pendingKing && pendingKing[0] === r && pendingKing[1] === c) { cancelPending(); return; }
+        if (!spaceEmpty(r, c)) { setMessage("That space is not empty."); return; }
+        if (!kingMoveAllowed(r, c)) { setMessage("A mason can't move to a space that can no longer become a crosscut."); return; }
+        if (boardFull()) {
+            // No stone can be placed: the king move is the whole turn
+            pendingKing = null;
+            clearMessage();
+            commitMove(null, null, [r, c]);
+            afterMove();
+            return;
+        }
+        pendingKing = [r, c];
+        clearMessage();
+        renderBoard();
+    }
+
+    function play(x, y) {
+        if (gameOver) { setMessage("Game is over!"); return; }
+
+        if (board[x][y] !== null) {
+            if (canPieSwap()) { pendingKing = null; performPieSwap(); }
+            else if (boardFull()) setMessage("The board is full: you must move your king.");
+            return;
+        }
+
+        clearMessage();
+        const kd = pendingKing;
+        pendingKing = null;
+        commitMove(x, y, kd);
+        afterMove();
+    }
+
+    // ── Replay ──
+
+    function replayStart() {
+        cancelPending();
+        currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
+        updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function replayBack() {
+        cancelPending();
+        if (currentMoveIndex>0) {
+            currentMoveIndex--;
+            loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+            renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+        }
+    }
+
+    function replayForward() {
+        cancelPending();
+        if (currentMoveIndex < gameHistory.length-1) {
+            currentMoveIndex++;
+            loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+            renderBoard(); updateStatus();
+            updateReplayButtons();
+            updateLastMoveDisplay();
+        }
+    }
+
+    function replayEnd() {
+        cancelPending();
+        currentMoveIndex=gameHistory.length-1;
+        loadGameState(gameHistory[currentMoveIndex]); clearMessage(); updateReplayButtons();
+    }
+
+    function updateReplayButtons() {
+        const s=document.querySelector('button[onmousedown="replayStart()"]');
+        const b=document.querySelector('button[onmousedown="replayBack()"]');
+        const f=document.querySelector('button[onmousedown="replayForward()"]');
+        const e=document.querySelector('button[onmousedown="replayEnd()"]');
+        const r=document.getElementById('random-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        else {
+            s.disabled=b.disabled=(currentMoveIndex===0);
+            f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
+            r.disabled=false;
+        }
+    }
+
+    function updateStatus() {
+        const el=document.getElementById('turn-status');
+        if (gameOver) el.innerHTML=(blackWins?blackStoneSVG:whiteStoneSVG)+' wins!';
+        else {
+            el.innerHTML=(turn===0?blackStoneSVG:whiteStoneSVG)+' to move';
+        }
+        // Puntal has no naked-diagonal counter
+        document.getElementById('naked-status').style.display = 'none';
+        adjustHeaderLayout();
+    }
+
+    // ── Random game ──
+
+    const BOT_ON_SVG  = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5"/><rect x="13.5" y="7" width="3.5" height="3.5" rx="0.5"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+    const BOT_OFF_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+
+    function toggleBotReply() {
+        botReply = !botReply;
+        const btn = document.getElementById('bot-reply-button');
+        btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
+        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
+        if (botReply) setTimeout(makeBotReply, 0);
+    }
+
+    function makeBotReply() {
+        if (!botReply || gameOver || isGenerating || pendingKing) return;
+        const mv = botChooseMove();
+        if (!mv) return;
+        commitMove(mv.x, mv.y, mv.kd);
+        renderBoard(); updateStatus();
+        updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    const STOP_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`;
+
+    function fixSquareButtons() {
+        document.querySelectorAll('.sq').forEach(btn => {
+            btn.style.width = '';
+            btn.style.width = btn.offsetHeight + 'px';
+        });
+    }
+
+    function fixSaveLoadWidths() {
+        for (const [id, label] of [['save-options', 'Save'], ['load-options', 'Load']]) {
+            const sel = document.getElementById(id);
+            const clone = sel.cloneNode(false);
+            const opt = document.createElement('option');
+            opt.textContent = label;
+            clone.appendChild(opt);
+            clone.style.cssText = 'position:absolute;visibility:hidden;width:auto;';
+            document.body.appendChild(clone);
+            const w = clone.offsetWidth;
+            document.body.removeChild(clone);
+            sel.style.width = w + 'px';
+        }
+    }
+
+    function stopGeneration() {
+        if (generationInterval) {
+            clearInterval(generationInterval); generationInterval=null; isGenerating=false;
+            const r=document.getElementById('random-button');
+            r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
+            r.title=r.dataset.tooltip='Generate random game';
+            updateReplayButtons(); renderBoard();
+        }
+    }
+
+    function generateRandomGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        cancelPending();
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true;
+        const r=document.getElementById('random-button');
+        r.innerHTML=STOP_SVG;
+        r.title=r.dataset.tooltip='Stop generation';
+        r.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
+
+        generationInterval=setInterval(()=>{
+            if (gameOver) { stopGeneration(); return; }
+            if (canPieSwap()&&Math.random()<0.5) { performPieSwap(); return; }
+
+            const mv=botChooseMove();
+            if (!mv) { stopGeneration(); return; }
+            commitMove(mv.x,mv.y,mv.kd);
+            renderBoard();
+            updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+        },1);
+    }
+
+    // ── Pie swap ──
+
+    function canPieSwap() {
+        return turn===1 && currentMoveIndex===1 && !gameOver && !isGenerating;
+    }
+
+    function performPieSwap() {
+        if (!canPieSwap()) { setMessage("Swap only available as White's first move."); return; }
+        if (currentMoveIndex<gameHistory.length-1) {
+            const next=gameHistory[currentMoveIndex+1];
+            if (next.lastWasPieSwap) { currentMoveIndex++; loadGameState(gameHistory[currentMoveIndex]); updateReplayButtons(); return; }
+            else gameHistory=gameHistory.slice(0,currentMoveIndex+1);
+        }
+        const st=saveGameState();
+        st.turn=1; st.initialX=null; st.initialY=null; st.lastWasPieSwap=true; st.kd=null;
+        gameHistory.push(st); currentMoveIndex++;
+        renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
+        if (!gameOver) setTimeout(makeBotReply, 0);
+    }
+
+    // ── Save / Load ──
+
+    // Move notation: [BW][col][row] places a stone.  A king move is written before the
+    // stone as the space's name, i.e. its lower-left corner point, e.g. "Wa3b4" = White
+    // moves the king to the space whose lower-left corner is a3, then places b4.  A single
+    // coordinate is a stone placement, except when the board is full (no empty point), in
+    // which case it is a king-only move: "Wa3" = White moves the king to space a3.
+    function posName(x, y) { return String.fromCharCode(97+y) + (SIZE-x); }
+    function spaceName(r, c) { return String.fromCharCode(97+c) + (SIZE-r-1); }
+
+    function moveLabel(st, p) {
+        if (st.initialX == null) return p + spaceName(st.kd[0], st.kd[1]);
+        return p + (st.kd ? spaceName(st.kd[0], st.kd[1]) : '') + posName(st.initialX, st.initialY);
+    }
+
+    function generateGameRecordText() {
+        const moves=[SIZE+'x'+SIZE];
+        for (let i=1;i<gameHistory.length;i++) {
+            const st=gameHistory[i], prev=gameHistory[i-1];
+            const p=prev.turn===0?'B':'W';
+            if (st.lastWasPieSwap) moves.push('WSwap');
+            else if (st.initialX!=null || st.kd) moves.push(moveLabel(st,p));
+        }
+        return moves.join(' ');
+    }
+
+    // ── Compact binary link encoding ──
+    // The link is just the move list, compressed.  Layout: [5 bits size-3][12 bits
+    // moveCount] then per move a 2-bit tag (0 = one coordinate, 1 = two coordinates,
+    // 2 = WSwap) followed by one or two board point indices (x*size+y), exactly the
+    // coordinates written in the notation.  Colors, and whether a single coordinate is a
+    // stone or a king move, are recovered from context when the record is replayed.
+
+    class BitWriter {
+        constructor() { this.bytes=[]; this.cur=0; this.nbits=0; }
+        writeBits(value, n) {
+            for (let i=n-1;i>=0;i--) {
+                this.cur=(this.cur<<1)|((value>>i)&1); this.nbits++;
+                if (this.nbits===8) { this.bytes.push(this.cur); this.cur=0; this.nbits=0; }
+            }
+        }
+        finish() {
+            if (this.nbits>0) { this.bytes.push(this.cur<<(8-this.nbits)); this.cur=0; this.nbits=0; }
+            return new Uint8Array(this.bytes);
+        }
+    }
+
+    class BitReader {
+        constructor(bytes) { this.bytes=bytes; this.pos=0; }
+        readBits(n) {
+            let v=0;
+            for (let i=0;i<n;i++) {
+                const byteIdx=this.pos>>3, bitIdx=7-(this.pos&7);
+                v=(v<<1)|((this.bytes[byteIdx]>>bitIdx)&1);
+                this.pos++;
+            }
+            return v;
+        }
+    }
+
+    function bytesToBase64Url(bytes) {
+        let binary='';
+        for (let i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
+
+    function base64UrlToBytes(str) {
+        let b64=str.replace(/-/g,'+').replace(/_/g,'/');
+        while (b64.length%4) b64+='=';
+        const binary=atob(b64);
+        const bytes=new Uint8Array(binary.length);
+        for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+        return bytes;
+    }
+
+    function packGameRecordText(text) {
+        const parts=text.trim().split(/\s+/);
+        const size=parseInt(parts[0].match(/^(\d+)x(\d+)$/)[1]);
+        const moves=parts.slice(1);
+        const posBits=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const idx=(col,row)=>(size-parseInt(row))*size+(col.charCodeAt(0)-97);
+        const w=new BitWriter();
+        w.writeBits(size-3,5);
+        w.writeBits(moves.length,12);
+        for (const mv of moves) {
+            if (mv.toLowerCase()==='wswap') { w.writeBits(2,2); continue; }
+            const mm=mv.match(/^[BW]([a-z])(\d+)(?:([a-z])(\d+))?$/);
+            w.writeBits(mm[3]?1:0,2);
+            w.writeBits(idx(mm[1],mm[2]),posBits);
+            if (mm[3]) w.writeBits(idx(mm[3],mm[4]),posBits);
+        }
+        return w.finish();
+    }
+
+    function unpackGameRecordBytes(bytes) {
+        const r=new BitReader(bytes);
+        const size=r.readBits(5)+3;
+        const moveCount=r.readBits(12);
+        const posBits=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const moves=[size+'x'+size];
+        let tempTurn=0;
+        const name=()=>{ const idx=r.readBits(posBits); return String.fromCharCode(97+idx%size)+(size-Math.floor(idx/size)); };
+        for (let i=0;i<moveCount;i++) {
+            const tag=r.readBits(2);
+            if (tag===2) { moves.push('WSwap'); continue; }
+            let m=(tempTurn===0?'B':'W')+name();
+            if (tag===1) m+=name();
+            moves.push(m);
+            tempTurn=tempTurn===0?1:0;
+        }
+        return moves.join(' ');
+    }
+
+    function generateGameLink() {
+        const bytes=packGameRecordText(generateGameRecordText());
+        const encoded=bytesToBase64Url(bytes);
+        return window.location.origin+window.location.pathname+'#g='+encoded;
+    }
+
+    function extractEncodedFromInput(input) {
+        const t=(input||'').trim();
+        const m=t.match(/(?:^|[#&?])g=([A-Za-z0-9_-]+)/);
+        if (m) return m[1];
+        return t;
+    }
+
+    function loadGameFromLinkText(input) {
+        const encoded=extractEncodedFromInput(input);
+        if (!encoded) { setMessage("Error: No game link found."); return false; }
+        try {
+            const text=unpackGameRecordBytes(base64UrlToBytes(encoded));
+            return processGameRecordText(text);
+        } catch (e) {
+            setMessage("Error: Invalid game link.");
+            return false;
+        }
+    }
+
+    function tryLoadFromUrlHash() {
+        if (location.hash && location.hash.slice(1).startsWith('g=')) {
+            loadGameFromLinkText(location.hash.slice(1));
+        }
+    }
+
+    function handleSave() {
+        const sel=document.getElementById('save-options'), opt=sel.value; if (!opt) return;
+        if (opt==='link') {
+            const url=generateGameLink();
+            navigator.clipboard.writeText(url).then(()=>setMessage('Link copied to clipboard!'));
+            sel.value=''; return;
+        }
+        const text=generateGameRecordText();
+        if (opt==='file') {
+            const a=document.createElement('a');
+            a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+            a.download='puntal_game.txt'; a.click();
+        } else if (opt==='clipboard') {
+            navigator.clipboard.writeText(text).then(()=>setMessage('Copied to clipboard!'));
+        }
+        sel.value='';
+    }
+
+    function handleLoad() {
+        const sel=document.getElementById('load-options'), opt=sel.value;
+        if (opt==='file') document.getElementById('load-input').click();
+        else if (opt==='clipboard') navigator.clipboard.readText().then(t=>processGameRecordText(t));
+        else if (opt==='link') navigator.clipboard.readText().then(t=>loadGameFromLinkText(t));
+        sel.value='';
+    }
+
+    function processGameRecordText(rawText) {
+        const moveText=(rawText||'').trim();
+        if (!moveText) { setMessage("Error: Empty game record."); return false; }
+        const moves=moveText.split(/\s+/);
+        const sm=moves[0].match(/^(\d+)[-x×*\uFFFD](\d+)$/);
+        if (!sm) { setMessage("Error: Must start with board size (e.g. 13x13)."); return false; }
+        const ns=parseInt(sm[1]);
+        if (sm[1]!==sm[2]||ns<3||ns>19) { setMessage("Error: Invalid board size."); return false; }
+        resetGame(ns); document.getElementById('board-size').value=ns;
+
+        let tempTurn=0;
+        for (let i=1;i<moves.length;i++) {
+            const mv=moves[i]; if (!mv) continue;
+
+            if (mv.toLowerCase()==='wswap') {
+                if (tempTurn!==1||currentMoveIndex!==1) { setMessage("Error: WSwap only legal as White's first move."); renderBoard(); return false; }
+                turn=1;
+                const st=saveGameState(); st.turn=1; st.initialX=null; st.initialY=null; st.lastWasPieSwap=true; st.kd=null;
+                gameHistory.push(st); currentMoveIndex++; continue;
+            }
+
+            const mm=mv.match(/^([BW])([a-z])(\d+)(?:([a-z])(\d+))?$/);
+            if (!mm) { setMessage("Error: Invalid move: "+mv); renderBoard(); return false; }
+            const pc=mm[1], pl=pc==='B'?0:1;
+            if (pl!==tempTurn) { setMessage("Error: Move out of turn: "+mv); renderBoard(); return false; }
+
+            // Two coordinates: king space then stone.  One coordinate: a stone, unless the
+            // board is full, in which case it is a king-only move.
+            let kingCol=null, kingRow=null, stoneCol=null, stoneRow=null;
+            if (mm[4]) { kingCol=mm[2]; kingRow=mm[3]; stoneCol=mm[4]; stoneRow=mm[5]; }
+            else if (boardFull()) { kingCol=mm[2]; kingRow=mm[3]; }
+            else { stoneCol=mm[2]; stoneRow=mm[3]; }
+
+            let kd=null;
+            if (kingCol) {
+                const kr=ns-parseInt(kingRow)-1, kc=kingCol.charCodeAt(0)-97;
+                if (!kingMoveAllowed(kr,kc)) { setMessage("Error: Illegal king move: "+mv); renderBoard(); return false; }
+                kd=[kr,kc];
+            }
+
+            let x=null, y=null;
+            if (stoneCol) {
+                x=ns-parseInt(stoneRow); y=stoneCol.charCodeAt(0)-97;
+                if (x<0||x>=ns||y<0||y>=ns) { setMessage("Error: Move out of bounds: "+mv); renderBoard(); return false; }
+                if (board[x][y]!==null) { setMessage("Error: Position occupied: "+mv); renderBoard(); return false; }
+            } else if (!boardFull()) { setMessage("Error: Stone required unless the board is full: "+mv); renderBoard(); return false; }
+
+            turn=tempTurn;
+            commitMove(x,y,kd);
+            tempTurn=turn;
+        }
+
+        turn=tempTurn;
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay(); clearMessage();
+        return true;
+    }
+
+    function loadGame(event) {
+        const f=event.target.files[0]; if (!f) return;
+        const r=new FileReader();
+        r.onload=e=>processGameRecordText(e.target.result);
+        r.readAsText(f); event.target.value='';
+    }
+
+    function updateLastMoveDisplay() {
+        const txt=document.getElementById('last-move-text'), btn=document.getElementById('copy-move');
+        if (currentMoveIndex<=0||gameHistory.length<=1) { txt.textContent=''; btn.style.display='none'; return; }
+        const st=gameHistory[currentMoveIndex];
+        if (st.lastWasPieSwap) { txt.textContent='WSwap'; btn.style.display='inline-flex'; return; }
+        let idx=currentMoveIndex;
+        while (idx>0&&gameHistory[idx].lastWasPieSwap) idx--;
+        const rs=gameHistory[idx], prev=gameHistory[idx-1];
+        const p=prev?(prev.turn===0?'B':'W'):'B';
+        if (!rs||rs.lastWasPieSwap||(rs.initialX==null&&!rs.kd)) { txt.textContent=''; btn.style.display='none'; }
+        else {
+            txt.textContent=moveLabel(rs,p);
+            btn.style.display='inline-flex';
+        }
+    }
+
+    function copyLastMove() {
+        const t=document.getElementById('last-move-text').textContent;
+        if (t) navigator.clipboard.writeText(t)
+            .then(()=>{ setMessage('Move copied!'); setTimeout(()=>{ if (document.getElementById('message').textContent==='Move copied!') clearMessage(); },2000); })
+            .catch(()=>{ setMessage('Failed to copy!'); setTimeout(()=>{ if (document.getElementById('message').textContent==='Failed to copy!') clearMessage(); },2000); });
+    }
+
+    // ── Layout helpers ──
+
+    function getTotalMaxWidth() {
+        const controls=document.querySelector('.replay-controls'), els=controls.querySelectorAll('button,select');
+        const s=getComputedStyle(els[0]);
+        const ew=parseFloat(s.maxWidth)+parseFloat(s.paddingLeft)+parseFloat(s.paddingRight)+parseFloat(s.borderLeftWidth)+parseFloat(s.borderRightWidth);
+        return ew*els.length+parseFloat(getComputedStyle(controls).gap)*(els.length-1);
+    }
+
+    function updateButtonTooltips() {
+        const els=[...document.querySelectorAll('.replay-controls button'),...document.querySelectorAll('.replay-controls select')];
+        const wide=window.innerWidth>=getTotalMaxWidth();
+        els.forEach(el=>{
+            const tooltip=el.dataset.tooltip;
+            if (!tooltip) return;
+            const squareButton = el.classList.contains('sq');
+            if (squareButton||!wide) el.setAttribute('title',tooltip);
+            else el.removeAttribute('title');
+        });
+    }
+
+    function adjustHeaderLayout() {
+        const hdr=document.querySelector('.header'),sl=document.querySelector('.status-left'),cr=document.querySelector('.controls-right');
+        const nakedEl=document.getElementById('naked-status');
+        sl.style.position=cr.style.position='absolute'; sl.style.left='0'; cr.style.right='0';
+        if (nakedEl && nakedEl.style.display!=='none') {
+            const hw=hdr.offsetWidth, lw=sl.offsetWidth, rw=cr.offsetWidth, cw=nakedEl.offsetWidth;
+            const centerLeft=(hw-cw)/2, centerRight=centerLeft+cw;
+            const leftPush=lw>centerLeft ? lw-centerLeft : 0;
+            const rightPush=rw>(hw-centerRight) ? rw-(hw-centerRight) : 0;
+            sl.style.left=leftPush>0?`-${leftPush}px`:'0';
+            cr.style.right=rightPush>0?`-${rightPush}px`:'0';
+        } else {
+            const ov=sl.offsetWidth+cr.offsetWidth-hdr.offsetWidth;
+            if (ov>0) { sl.style.left=`-${ov/2}px`; cr.style.right=`-${ov/2}px`; }
+        }
+    }
+
+    // ── Init ──
+    resetGame(SIZE); updateButtonTooltips(); adjustHeaderLayout(); fixSquareButtons(); fixSaveLoadWidths();
+    tryLoadFromUrlHash();
+    window.addEventListener('hashchange', tryLoadFromUrlHash);
+    document.getElementById('copy-move').addEventListener('mousedown', copyLastMove);
+
+    [document.getElementById('board-size'),document.getElementById('save-options'),document.getElementById('load-options')].forEach(sel=>{
+        sel.addEventListener('keydown',e=>{ if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault(); });
+    });
+
+    window.addEventListener('resize',()=>{
+        initBoard(); renderBoard(); updateButtonTooltips(); fixSquareButtons(); fixSaveLoadWidths();
+        adjustHeaderLayout();
+    });
+
+    window.addEventListener('wheel',e=>{ e.preventDefault(); if (e.deltaY>0) replayForward(); else replayBack(); },{passive:false});
+
+    document.addEventListener('DOMContentLoaded', updateButtonTooltips);
+    document.querySelectorAll('.replay-controls select').forEach(sel=>{
+        sel.addEventListener('change',()=>{ updateButtonTooltips(); if (sel.id==='save-options'||sel.id==='load-options') sel.value=''; sel.blur(); });
+    });
+
+    window.addEventListener('keydown',e=>{
+        const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
+        const keys=['r','b','i','o','a','s','x','z','c','arrowup','arrowdown','arrowleft','arrowright'];
+        if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
+        else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
+        else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
+        else return;
+        const bss=document.getElementById('board-size');
+        switch(e.key.toLowerCase()) {
+            case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 'b': toggleBotReply(); break;
+            case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
+            case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
+            case 'a': {const l=document.getElementById('load-options');if(l){l.value='file';l.dispatchEvent(new Event('change'));}} break;
+            case 's': {const s=document.getElementById('save-options');if(s){s.value='file';s.dispatchEvent(new Event('change'));}} break;
+            case 'z': {const l=document.getElementById('load-options');if(l){l.value='clipboard';l.dispatchEvent(new Event('change'));}} break;
+            case 'x': {const s=document.getElementById('save-options');if(s){s.value='clipboard';s.dispatchEvent(new Event('change'));}} break;
+            case 'c': copyLastMove(); break;
+        }
+        if (ae.tagName!=='SELECT'&&!inp) {
+            switch(e.key) {
+                case 'ArrowUp': replayStart(); break; case 'ArrowDown': replayEnd(); break;
+                case 'ArrowLeft': replayBack(); break; case 'ArrowRight': replayForward(); break;
+            }
+        }
+    });
+</script>
+</body>
+</html>
