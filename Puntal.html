@@ -523,9 +523,17 @@
     }
 
     // Choose (or un-choose) the space the king will move to this turn.
+    const MASON_CLICK_COOLOFF_MS = 100;
+    let lastMasonClickTime = -Infinity;
+
     function spaceClick(r, c) {
         if (gameOver) { setMessage("Game is over!"); return; }
         if (isGenerating) return;
+        // Cool-off: ignore a mason click arriving right after the previous one, so a quick
+        // accidental second click can't cancel (or redirect) the movement just chosen.
+        const now = performance.now();
+        if (now - lastMasonClickTime < MASON_CLICK_COOLOFF_MS) return;
+        lastMasonClickTime = now;
         if (pendingKing && pendingKing[0] === r && pendingKing[1] === c) { cancelPending(); return; }
         if (!spaceEmpty(r, c)) { setMessage("That space is not empty."); return; }
         if (!kingMoveAllowed(r, c)) { setMessage("A mason can't move to a space that can no longer become a crosscut."); return; }
