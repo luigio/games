@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sutura</title>
+    <style>
+        html, body { margin:0;padding:0;height:100vh;width:100vw;overflow:hidden;background-color:#f0f0f0;display:flex;justify-content:center;align-items:center; }
+        .game-container { display:flex;flex-direction:column;width:100vw;max-width:100%; }
+        .header { width:min(100vw,calc(100vh - 100px));height:50px;position:relative;display:flex;justify-content:space-between;align-items:center;margin:0 auto;overflow:visible; }
+        .status-left { font-family:Arial,sans-serif;font-size:1.2em;display:flex;align-items:center;white-space:nowrap;position:absolute;left:0;z-index:1;padding-right:0.5em; }
+        .controls-right { font-family:Arial,sans-serif;display:flex;align-items:center;white-space:nowrap;position:absolute;right:0;z-index:1;gap:0.5em; }
+        .board-container { display:flex;justify-content:center;align-items:center;width:100%;background-color:#f0f0f0; }
+        .footer { width:100%;height:50px;display:flex;justify-content:center;align-items:center; }
+        .board { width:min(100vw,calc(100vh - 100px));height:min(100vw,calc(100vh - 100px));background-color:#d9a359;position:relative;display:flex;justify-content:center;align-items:center; }
+        #last-move-text { font-family:Arial,sans-serif;font-size:1.2em;white-space:nowrap; }
+        #copy-move { font-size:1.2em;padding:0;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center; }
+        .copy-icon { width:1em;height:1em;vertical-align:middle; }
+        #copy-move:hover .copy-icon path { fill:#555; }
+        .grid { display:grid;width:100%;height:100%;position:relative; }
+        .lines { position:absolute;width:100%;height:100%;z-index:0; }
+        .point { position:relative;cursor:pointer; }
+        .stone { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:100%;border-radius:50%;box-sizing:border-box; }
+        .black { background:black; }
+        .white { background:white;border:2px solid black; }
+        .stone.tile { width:88.62%;height:88.62%;border-radius:0; }
+        .point.last-move::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:red;z-index:3; }
+        .point.last-move.sq::after { width:19.5%;height:19.5%;border-radius:0; }
+        .point.choice::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:rgb(128,128,128);z-index:3; }
+        .replay-controls { display:flex;flex-wrap:nowrap;width:100%;gap:0.5em;overflow:hidden;justify-content:center; }
+        .replay-controls button,.replay-controls select { flex:0 1 auto;padding:0.3em 0.5em;font-size:1em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease;min-width:0;text-overflow:clip;overflow:hidden;white-space:nowrap;max-width:100px; }
+        button,select { font-size:1em;padding:0.3em 0.5em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease; }
+        button:not(:disabled):hover,select:hover { background:#FFF5E9; }
+        select { cursor:pointer;text-align:center; }
+        .replay-controls button:disabled { cursor:not-allowed;opacity:0.5; }
+        .stone-icon { width:1em;height:1em;vertical-align:middle;margin-right:0.5em; }
+        #message { font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
+        #random-button { flex:0 1 auto;min-width:0; }
+        #bot-reply-button { flex:0 1 auto;min-width:0;max-width:8em; }
+        .sq { padding:0 !important; display:flex !important; align-items:center; justify-content:center; flex-shrink:0; }
+        #save-options, #load-options { flex:0 1 auto;min-width:0;text-align:center; }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <div class="status-left" id="turn-status"></div>
+        <div class="controls-right">
+            <div id="last-move-display" style="display:flex;align-items:center;gap:0.5em;">
+                <span id="last-move-text"></span>
+                <button id="copy-move" title="Copy last move" style="display:none;">
+                    <svg class="copy-icon" viewBox="0 0 24 24"><path fill="black" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="board-container">
+        <div class="board" id="board">
+            <div class="lines" id="lines"></div>
+            <div class="grid" id="grid"></div>
+        </div>
+        <div id="message"></div>
+    </div>
+    <div class="footer">
+        <div class="replay-controls">
+            <button class="sq" onmousedown="replayStart()" title="Go to start" data-tooltip="Go to start"><<</button>
+            <button class="sq" onmousedown="replayBack()" title="Previous move" data-tooltip="Previous move"><</button>
+            <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
+            <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
+            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game" data-tooltip="Generate random game" data-tooltip-alt="Stop generation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply" data-tooltip="Bot reply is OFF" data-tooltip-alt="Bot reply is ON"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
+            <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
+                <option value="" disabled selected hidden>Save</option>
+                <option value="file">To file</option>
+                <option value="clipboard">To clipboard</option>
+                <option value="link">To link</option>
+            </select>
+            <select id="load-options" onchange="handleLoad()" data-tooltip="Load game">
+                <option value="" disabled selected hidden>Load</option>
+                <option value="file">From file</option>
+                <option value="clipboard">From clipboard</option>
+                <option value="link">From link</option>
+            </select>
+            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size">
+                <option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
+                <option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option>
+                <option value="9">9×9</option><option value="10">10×10</option><option value="11">11×11</option>
+                <option value="12">12×12</option><option value="13" selected>13×13</option><option value="14">14×14</option>
+                <option value="15">15×15</option><option value="16">16×16</option><option value="17">17×17</option>
+                <option value="18">18×18</option><option value="19">19×19</option>
+            </select>
+            <input type="file" id="load-input" style="display:none;" accept=".txt" onchange="loadGame(event)">
+        </div>
+    </div>
+</div>
+
+<script>
+    let SIZE = parseInt(document.getElementById('board-size').value);
+    // Cell values: null = empty, 0/1 = black/white disk, 2/3 = black/white tile
+    let board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+    let turn = 0; // 0=Black, 1=White
+    let lastMarks = [];
+    let gameHistory = [];
+    let currentMoveIndex = -1;
+    let isGenerating = false, generationInterval = null;
+    let botReply = false;
+    let gameOver = false, blackWins = false, whiteWins = false;
+    // Turn in progress that needs naked-diagonal resolution:
+    // { type, x, y, steps:[{tr,tc,er,ec}], tile:[r,c]|null (picked tile), empty:[r,c]|null (picked empty point), opts:[] }
+    let pending = null;
+
+    const blackStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="black"/></svg>`;
+    const whiteStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="white" stroke="black" stroke-width="5"/></svg>`;
+    const DIRS = [[0,1],[1,0],[0,-1],[-1,0]];
+    // Tiles move like rooks: the new disk may go on any empty point in a straight orthogonal line
+    // from the tile, with only empty points in between. Set to false to restore the old rule
+    // (new disk only on a point orthogonally adjacent to the tile).
+    const ROOK_TILES = true;
+    function reach() { return ROOK_TILES ? SIZE : 1; }
+
+    // ── Unnamed core logic ──
+
+    // All naked diagonals on board b. A naked diagonal is a pair of diagonally adjacent
+    // pieces of one color (disk or tile, in any combination) whose two other 2x2 corners
+    // hold no piece of that color.
+    function nakedList(b) {
+        const out = [], cl = v => v===null ? -1 : v%2;
+        for (let r = 0; r < SIZE-1; r++) for (let c = 0; c < SIZE-1; c++) {
+            const TL=cl(b[r][c]), TR=cl(b[r][c+1]), BL=cl(b[r+1][c]), BR=cl(b[r+1][c+1]);
+            for (let col = 0; col <= 1; col++) {
+                if (TL===col && BR===col && TR!==col && BL!==col)
+                    out.push({col, a:[r,c], b:[r+1,c+1], o:[[r,c+1],[r+1,c]]});
+                if (TR===col && BL===col && TL!==col && BR!==col)
+                    out.push({col, a:[r,c+1], b:[r+1,c], o:[[r,c],[r+1,c+1]]});
+            }
+        }
+        return out;
+    }
+
+    // One resolution step: turn a tile of `color` (at T) into a disk and place a disk on an
+    // empty point E orthogonally adjacent to T, where E is an empty corner of a naked
+    // diagonal of `color` (so the new disk at E removes that diagonal). T need not touch it.
+    function resolutionOptions(b, color) {
+        const seen = new Set(), opts = [];
+        for (const d of nakedList(b)) {
+            if (d.col !== color) continue;
+            for (const [er,ec] of d.o) {
+                if (b[er][ec] !== null) continue;
+                for (const [dx,dy] of DIRS) {
+                    // walk away from E over empty points; the first piece met must be an own tile
+                    for (let step=1; step<=reach(); step++) {
+                        const tr=er+dx*step, tc=ec+dy*step;
+                        if (tr<0||tr>=SIZE||tc<0||tc>=SIZE) break;
+                        const v=b[tr][tc];
+                        if (v===color+2) {
+                            const k=tr+','+tc+','+er+','+ec;
+                            if (!seen.has(k)) { seen.add(k); opts.push({tr,tc,er,ec}); }
+                            break;
+                        }
+                        if (v!==null) break;
+                    }
+                }
+            }
+        }
+        return opts;
+    }
+    function applyOpt(b,o,color) { b[o.tr][o.tc]=color; b[o.er][o.ec]=color; }
+    function undoOpt(b,o,color)  { b[o.tr][o.tc]=color+2; b[o.er][o.ec]=null; }
+
+    function shuffle(a) { for (let i=a.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+    // Depth-first search for a full resolution sequence. Returns an array of steps
+    // ([] if nothing to resolve) or null if the move is impossible. Board is restored.
+    let solveBudget = 0;
+    function solveResolution(b, color, randomize, dead) {
+        dead = dead || new Set();
+        if (!nakedList(b).length) return [];
+        if (--solveBudget < 0) return null;
+        const key = b.map(r=>r.map(v=>v===null?'.':v).join('')).join('|');
+        if (dead.has(key)) return null;
+        const opts = resolutionOptions(b, color);
+        if (randomize) shuffle(opts);
+        for (const o of opts) {
+            applyOpt(b,o,color);
+            const rest = solveResolution(b,color,randomize,dead);
+            undoOpt(b,o,color);
+            if (rest) return [o,...rest];
+        }
+        dead.add(key); return null;
+    }
+    function solve(b, color, randomize) { solveBudget = 100000; return solveResolution(b,color,randomize); }
+
+    // Steps available now that still allow the move to be completed legally.
+    function validOptions(b, color) {
+        const dead = new Set(), res = [];
+        solveBudget = 300000;
+        for (const o of resolutionOptions(b,color)) {
+            applyOpt(b,o,color);
+            if (solveResolution(b,color,false,dead)) res.push(o);
+            undoOpt(b,o,color);
+        }
+        return res;
+    }
+
+    // ── Board / state management ──
+
+    function initBoard() {
+        const gridDiv = document.getElementById('grid');
+        gridDiv.innerHTML = '';
+        const linesDiv = document.getElementById('lines');
+        linesDiv.innerHTML = '';
+
+        const canvas = document.createElement('canvas');
+        const boardSize = document.getElementById('board').offsetWidth;
+        canvas.width = boardSize; canvas.height = boardSize;
+        const ctx = canvas.getContext('2d');
+        const cellSize = boardSize / SIZE;
+
+        gridDiv.style.gridTemplateColumns = `repeat(${SIZE}, 1fr)`;
+        gridDiv.style.gridTemplateRows    = `repeat(${SIZE}, 1fr)`;
+
+        for (let i = 0; i < SIZE; i++) {
+            for (let j = 0; j < SIZE; j++) {
+                const point = document.createElement('div');
+                point.className = 'point';
+                point.dataset.x = i; point.dataset.y = j;
+                point.onmousedown = () => play(i, j);
+                point.appendChild(document.createElement('div')).className = 'stone';
+                gridDiv.appendChild(point);
+            }
+        }
+
+        ctx.strokeStyle = 'black'; ctx.lineWidth = 1;
+        for (let i = 0; i < SIZE; i++) {
+            const pos = cellSize/2 + i*cellSize;
+            ctx.beginPath(); ctx.moveTo(pos, cellSize/2); ctx.lineTo(pos, boardSize-cellSize/2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cellSize/2, pos); ctx.lineTo(boardSize-cellSize/2, pos); ctx.stroke();
+        }
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'black';
+        ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2); ctx.lineTo(boardSize-cellSize/2, cellSize/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cellSize/2, boardSize-cellSize/2); ctx.lineTo(boardSize-cellSize/2, boardSize-cellSize/2); ctx.stroke();
+        ctx.strokeStyle = 'white';
+        ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2); ctx.lineTo(cellSize/2, boardSize-cellSize/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(boardSize-cellSize/2, cellSize/2); ctx.lineTo(boardSize-cellSize/2, boardSize-cellSize/2); ctx.stroke();
+
+        // Miter the four corners
+        {
+            const e = ctx.lineWidth / 2;
+            const h = cellSize / 2;
+            const W = boardSize;
+            function tri(color, x1,y1, x2,y2, x3,y3) {
+                ctx.fillStyle = color;
+                ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3);
+                ctx.closePath(); ctx.fill();
+            }
+            tri('black', h-e,h-e, h+e,h-e, h+e,h+e);
+            tri('white', h-e,h-e, h-e,h+e, h+e,h+e);
+            tri('black', W-h-e,h-e, W-h+e,h-e, W-h-e,h+e);
+            tri('white', W-h+e,h-e, W-h+e,h+e, W-h-e,h+e);
+            tri('black', h-e,W-h+e, h+e,W-h+e, h+e,W-h-e);
+            tri('white', h-e,W-h-e, h+e,W-h-e, h-e,W-h+e);
+            tri('black', W-h-e,W-h+e, W-h+e,W-h+e, W-h-e,W-h-e);
+            tri('white', W-h+e,W-h-e, W-h+e,W-h+e, W-h-e,W-h-e);
+        }
+
+        linesDiv.appendChild(canvas);
+        updateStatus(); updateLastMoveDisplay(); updateButtonTooltips(); adjustHeaderLayout();
+    }
+
+    function saveGameState() {
+        const bWins = checkWin(0), wWins = checkWin(1);
+        return { board: board.map(r=>[...r]), turn, lastMarks: lastMarks.map(m=>[...m]),
+                 gameOver: bWins||wWins, blackWins: bWins, whiteWins: wWins, notation: null, lastWasPieSwap: false };
+    }
+
+    function loadGameState(state) {
+        board = state.board.map(r=>[...r]);
+        turn = (state.turn !== undefined) ? state.turn : (currentMoveIndex%2===0 ? 0 : 1);
+        lastMarks = state.lastMarks.map(m=>[...m]);
+        blackWins = state.blackWins; whiteWins = state.whiteWins; gameOver = state.gameOver;
+        pending = null; clearChoices();
+        renderBoard(); updateStatus(); updateLastMoveDisplay();
+    }
+
+    function resetGame(newSize) {
+        SIZE = newSize;
+        board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+        turn = 0; lastMarks = []; pending = null;
+        gameOver = false; blackWins = false; whiteWins = false;
+        gameHistory = [saveGameState()]; currentMoveIndex = 0;
+        clearMessage(); initBoard(); renderBoard(); updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function changeBoardSize() {
+        resetGame(parseInt(document.getElementById('board-size').value));
+    }
+
+    function setMessage(msg) { document.getElementById('message').textContent = msg; }
+    function clearMessage()  { document.getElementById('message').textContent = ''; }
+
+    // Disks and tiles of a color both count as that color for connection.
+    function getChain(x, y, color, visited=new Set()) {
+        if (x<0||x>=SIZE||y<0||y>=SIZE||visited.has(`${x},${y}`)||board[x][y]===null||board[x][y]%2!==color) return [];
+        visited.add(`${x},${y}`);
+        const chain = [[x,y]];
+        for (const [dx,dy] of DIRS) chain.push(...getChain(x+dx,y+dy,color,visited));
+        return chain;
+    }
+
+    function checkWin(color) {
+        const visited = new Set();
+        if (color===0) { // Black: top row → bottom row
+            for (let y=0;y<SIZE;y++)
+                if (board[0][y]!==null&&board[0][y]%2===0&&!visited.has(`0,${y}`))
+                    if (getChain(0,y,0,visited).some(([x])=>x===SIZE-1)) return true;
+        } else { // White: left col → right col
+            for (let x=0;x<SIZE;x++)
+                if (board[x][0]!==null&&board[x][0]%2===1&&!visited.has(`${x},0`))
+                    if (getChain(x,0,1,visited).some(([,y])=>y===SIZE-1)) return true;
+        }
+        return false;
+    }
+
+    function renderBoard() {
+        const points = document.getElementsByClassName('point');
+        for (let i=0;i<SIZE;i++) for (let j=0;j<SIZE;j++) {
+            const point = points[i*SIZE+j];
+            const stone = point.firstChild;
+            const v = board[i][j];
+            stone.className = 'stone';
+            if (v!==null) {
+                stone.classList.add(v%2===0?'black':'white');
+                if (v>=2) stone.classList.add('tile');
+            }
+            const picked = pending && ((pending.tile && pending.tile[0]===i && pending.tile[1]===j) || (pending.empty && pending.empty[0]===i && pending.empty[1]===j));
+            const mk = lastMarks.find(([a,b])=>a===i&&b===j);
+            if (picked || mk) point.classList.add('last-move');
+            else point.classList.remove('last-move');
+            point.classList.toggle('sq', !picked && !!mk && !!mk[2]);
+        }
+    }
+
+    // ── Notation ──
+    // A move is the color plus a point, e.g. Bc3. If the point is empty a disk is placed
+    // there; if it holds a disk of the mover's color it is turned into a tile.
+    // Each resolution step appends -<tile point><direction>[<rank>], e.g. Bc3-d4n or Bc3-d4n2:
+    // the tile at d4 becomes a disk and a new disk goes to a legal target in that direction
+    // (n, s, e or w). Legal targets (empty corners of a naked diagonal that the tile can reach)
+    // are ranked nearest first; no number means the nearest, 2 the next nearest, and so on.
+    // Steps the game plays by itself (the only possible step, or one present in every way to finish
+    // the turn) are left out; loading plays them again. Verbose records that list every step are
+    // still accepted.
+
+    function sqName(x,y) { return String.fromCharCode(97+y)+(SIZE-x); }
+    function dirFromDelta(dx, dy) {
+        if (dx===-1) return 'n'; if (dx===1) return 's';
+        if (dy===-1) return 'w'; return 'e';
+    }
+    function deltaFromDir(d) {
+        if (d==='n') return [-1,0]; if (d==='s') return [1,0];
+        if (d==='w') return [0,-1]; return [0,1];
+    }
+    // Legal targets for the tile at (tr,tc) in direction (dx,dy), nearest first.
+    function stepTargets(b, color, tr, tc, dx, dy) {
+        return resolutionOptions(b, color)
+            .filter(o=>o.tr===tr&&o.tc===tc&&Math.sign(o.er-tr)===dx&&Math.sign(o.ec-tc)===dy)
+            .sort((p,q)=>(Math.abs(p.er-tr)+Math.abs(p.ec-tc))-(Math.abs(q.er-tr)+Math.abs(q.ec-tc)));
+    }
+    // Copy of step o carrying its rank among the legal targets; call before applying it to b.
+    function rankedStep(b, color, o) {
+        const list = stepTargets(b, color, o.tr, o.tc, Math.sign(o.er-o.tr), Math.sign(o.ec-o.tc));
+        return {tr:o.tr, tc:o.tc, er:o.er, ec:o.ec, rank:list.findIndex(p=>p.er===o.er&&p.ec===o.ec)+1};
+    }
+    function buildNotation(color, type, x, y, steps) {
+        return (color?'W':'B')+sqName(x,y)+
+               steps.filter(s=>!s.auto).map(s=>'-'+sqName(s.tr,s.tc)+dirFromDelta(Math.sign(s.er-s.tr),Math.sign(s.ec-s.tc))+(s.rank>1?s.rank:'')).join('');
+    }
+
+    // ── Play ──
+
+    function clearChoices() { document.querySelectorAll('.choice').forEach(e=>e.classList.remove('choice')); }
+
+    // Highlight what can be clicked next: with nothing picked, every tile and every empty
+    // point that takes part in some legal step; after picking one, only its partners.
+    function showChoices() {
+        clearChoices();
+        if (!pending) return;
+        const p = pending, pts = document.getElementsByClassName('point');
+        const mark = (r,c) => pts[r*SIZE+c].classList.add('choice');
+        if (p.tile) p.opts.filter(o=>o.tr===p.tile[0]&&o.tc===p.tile[1]).forEach(o=>mark(o.er,o.ec));
+        else if (p.empty) p.opts.filter(o=>o.er===p.empty[0]&&o.ec===p.empty[1]).forEach(o=>mark(o.tr,o.tc));
+        else p.opts.forEach(o=>{ mark(o.tr,o.tc); mark(o.er,o.ec); });
+        renderBoard(); updateStatus();
+    }
+
+    function applyStep(o, auto) {
+        const st = rankedStep(board, turn, o);   // rank among legal targets, for the notation
+        st.auto = !!auto;                        // played by the game, not chosen by the player
+        applyOpt(board, o, turn);
+        pending.steps.push(st);
+        lastMarks.push([o.tr,o.tc,1],[o.er,o.ec]);
+        pending.tile = null; pending.empty = null;
+    }
+
+    // ── Forced steps ──
+    function boardKey(b) { let k=''; for (const r of b) for (const v of r) k += v===null?'.':v; return k; }
+
+    // Every board the turn can end on from the current (mid-turn) board, or null if the search
+    // exceeds its budget. If `forbid` is given, steps equal to it are not allowed.
+    function completionFinals(color, forbid, budget) {
+        const finals = new Set(), seen = new Set(); let left = budget, ok = true;
+        (function rec() {
+            if (!ok) return;
+            const key = boardKey(board);
+            if (seen.has(key)) return;
+            seen.add(key);
+            if (--left < 0) { ok = false; return; }
+            if (!nakedList(board).length) { finals.add(key); return; }
+            for (const o of resolutionOptions(board, color)) {
+                if (forbid && o.tr===forbid.tr && o.tc===forbid.tc && o.er===forbid.er && o.ec===forbid.ec) continue;
+                applyOpt(board, o, color); rec(); undoOpt(board, o, color);
+                if (!ok) return;
+            }
+        })();
+        return ok ? finals : null;
+    }
+
+    // A step (tile T -> empty point E) that belongs to every possible completion of the turn.
+    // It is only reported if playing it right now still leaves exactly the same possible end
+    // boards, so making it automatically never takes a choice away from the player.
+    function findForcedStep(opts, color = turn) {
+        const BUDGET = 4000;
+        const base = completionFinals(color, null, BUDGET);
+        if (!base) return null;
+        for (const o of opts) {
+            const without = completionFinals(color, o, BUDGET);     // completions that never play o
+            if (without === null || without.size > 0) continue;     // some completion avoids it
+            applyOpt(board, o, color);
+            const after = completionFinals(color, null, BUDGET);
+            undoOpt(board, o, color);
+            if (after && after.size === base.size && [...after].every(k=>base.has(k))) return o;
+        }
+        return null;
+    }
+
+    // The step the game plays by itself now: the only valid step, or one that is in every completion.
+    // opts is empty if the turn cannot be completed.
+    function nextForcedStep(color) {
+        const opts = validOptions(board, color);
+        if (opts.length === 0) return {o:null, opts};
+        if (opts.length === 1) return {o:opts[0], opts};
+        return {o:findForcedStep(opts, color), opts};
+    }
+
+    // ── Replaying turns from notation (works on the global board, which holds the placed disk) ──
+    // Compact notation lists only the player's own steps: the game plays its automatic steps by
+    // itself before each listed step and at the end. Returns the steps (flagged auto or not), or null.
+    function resolveCompact(color, toks) {
+        const steps = [];
+        const autoPlay = () => {
+            while (nakedList(board).length) {
+                const {o, opts} = nextForcedStep(color);
+                if (!opts.length) return false;
+                if (!o) return true;                       // a choice for the player
+                steps.push(Object.assign(rankedStep(board, color, o), {auto:true}));
+                applyOpt(board, o, color);
+            }
+            return true;
+        };
+        if (!autoPlay()) return null;
+        for (const t of toks) {
+            const o = stepTargets(board, color, t.tr, t.tc, t.dx, t.dy)[t.rank-1];
+            if (!o) return null;
+            steps.push(Object.assign(rankedStep(board, color, o), {auto:false}));
+            applyOpt(board, o, color);
+            if (!autoPlay()) return null;
+        }
+        return nakedList(board).length ? null : steps;
+    }
+    // Verbose notation lists every step, automatic ones included, applied strictly in order.
+    function resolveVerbose(color, toks) {
+        const steps = [];
+        for (const t of toks) {
+            const o = stepTargets(board, color, t.tr, t.tc, t.dx, t.dy)[t.rank-1];
+            if (!o) return null;
+            steps.push(Object.assign(rankedStep(board, color, o), {auto:false}));
+            applyOpt(board, o, color);
+        }
+        return nakedList(board).length ? null : steps;
+    }
+    // Re-derive which steps of a verbose turn the game would have played itself.
+    function normalizeToCompact(color, vsteps) {
+        const remaining = vsteps.map(r=>({tr:r.tr,tc:r.tc,er:r.er,ec:r.ec})), out = [];
+        const same = (a,b) => a.tr===b.tr && a.tc===b.tc && a.er===b.er && a.ec===b.ec;
+        while (nakedList(board).length) {
+            const {o, opts} = nextForcedStep(color);
+            if (!opts.length) return null;
+            if (o) {
+                const i = remaining.findIndex(r=>same(r,o));
+                if (i < 0) return null;
+                remaining.splice(i,1);
+                out.push(Object.assign(rankedStep(board, color, o), {auto:true}));
+                applyOpt(board, o, color);
+                continue;
+            }
+            const i = remaining.findIndex(r=>opts.some(q=>same(q,r)));   // the player's next step
+            if (i < 0) return null;
+            const o2 = remaining.splice(i,1)[0];
+            out.push(Object.assign(rankedStep(board, color, o2), {auto:false}));
+            applyOpt(board, o2, color);
+        }
+        return remaining.length ? null : out;
+    }
+
+    // Undo the last movement (the click on the last-placed disk). Steps the game played by itself
+    // are undone together with the step that led to them. With nothing left to undo, the placement
+    // itself is taken back.
+    function undoLast() {
+        const p = pending;
+        p.tile = null; p.empty = null;
+        let userStepUndone = false;
+        while (p.steps.length) {
+            const st = p.steps.pop();
+            undoOpt(board, st, turn);
+            lastMarks.pop(); lastMarks.pop();
+            if (!st.auto) { userStepUndone = true; break; }
+        }
+        if (!userStepUndone) { cancelPending(); return; }
+        clearMessage();
+        p.opts = validOptions(board, turn);
+        showChoices();
+    }
+
+    // Finish the turn if nothing is left to resolve; otherwise make forced steps
+    // automatically (whenever exactly one legal step exists, chaining) and wait for a choice.
+    function advance() {
+        const p = pending;
+        while (true) {
+            p.tile = null; p.empty = null;
+            if (!nakedList(board).length) { finalizeTurn(p.type, p.x, p.y, p.steps, false); return; }
+            p.opts = validOptions(board, turn);
+            if (p.opts.length === 0) { cancelPending(); setMessage("Error: no way to resolve."); return; }
+            if (p.opts.length === 1) { applyStep(p.opts[0], true); continue; }
+            const forced = findForcedStep(p.opts);          // same piece movement in every completion
+            if (forced) { applyStep(forced, true); continue; }
+            break;
+        }
+        clearMessage(); showChoices();
+    }
+
+    function cancelPending() {
+        pending = null; clearChoices();
+        loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+        updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function finalizeTurn(type, x, y, steps, fromBot) {
+        const color = turn;
+        pending = null; clearChoices();
+        lastMarks = [[x,y]];
+        for (const s of steps) lastMarks.push([s.tr,s.tc,1],[s.er,s.ec]);
+        turn = turn===0?1:0;
+        const state = saveGameState();
+        state.notation = buildNotation(color, type, x, y, steps);
+        if (currentMoveIndex < gameHistory.length-1)
+            gameHistory = gameHistory.slice(0, currentMoveIndex+1);
+        gameHistory.push(state); currentMoveIndex++;
+        blackWins=state.blackWins; whiteWins=state.whiteWins; gameOver=state.gameOver;
+        clearMessage();
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+        if (!gameOver && !fromBot) setTimeout(makeBotReply, 0);
+    }
+
+    function play(x, y) {
+        if (gameOver) { setMessage("Game is over!"); return; }
+        if (pending) { handlePending(x, y); return; }
+
+        const v = board[x][y];
+        if (v !== null && canPieSwap()) { performPieSwap(); return; }
+        if (v === null) {
+            // Place a disk
+            board[x][y] = turn;
+            if (!nakedList(board).length) { finalizeTurn('place', x, y, [], false); return; }
+            if (solve(board, turn, false) === null) {
+                board[x][y] = null;
+                setMessage("Illegal: the naked diagonals this creates can't be resolved.");
+                return;
+            }
+            clearMessage();
+            pending = { type:'place', x, y, steps:[], tile:null, empty:null, opts:[] };
+            lastMarks = [[x,y]];
+            advance();
+        } else if (v === turn) {
+            // Turn own disk into a tile
+            if (!tileMayBeUseful(x, y, turn)) {
+                setMessage("Illegal: that tile could never be used.");
+                return;
+            }
+            board[x][y] = turn+2;
+            finalizeTurn('tile', x, y, [], false);
+        } else if (v === turn+2) setMessage("That tile can't be changed.");
+        else setMessage("Occupied!");
+    }
+
+    function handlePending(x, y) {
+        const p = pending;
+        // Click the last-placed disk (the new disk of the last step, or the placed disk itself)
+        // to undo that movement
+        const lastStep = p.steps.length ? p.steps[p.steps.length-1] : null;
+        const lx = lastStep ? lastStep.er : p.x, ly = lastStep ? lastStep.ec : p.y;
+        if (x===lx && y===ly && board[x][y]===turn) { undoLast(); return; }
+        // A tile or an empty point is already picked: complete the pair, or deselect
+        if (p.tile) {
+            if (x===p.tile[0] && y===p.tile[1]) { p.tile=null; showChoices(); return; }
+            const o = p.opts.find(o=>o.tr===p.tile[0]&&o.tc===p.tile[1]&&o.er===x&&o.ec===y);
+            if (o) { clearMessage(); applyStep(o); advance(); return; }
+        } else if (p.empty) {
+            if (x===p.empty[0] && y===p.empty[1]) { p.empty=null; showChoices(); return; }
+            const o = p.opts.find(o=>o.er===p.empty[0]&&o.ec===p.empty[1]&&o.tr===x&&o.tc===y);
+            if (o) { clearMessage(); applyStep(o); advance(); return; }
+        }
+        // Fresh pick of a tile or an empty point; do it at once if it has a single partner
+        const asTile = p.opts.filter(o=>o.tr===x&&o.tc===y);
+        const asEmpty = p.opts.filter(o=>o.er===x&&o.ec===y);
+        const m = asTile.length ? asTile : asEmpty;
+        if (!m.length) { setMessage("Pick a highlighted tile or empty point."); return; }
+        clearMessage();
+        if (m.length === 1) { applyStep(m[0]); advance(); return; }
+        p.tile = null; p.empty = null;
+        if (asTile.length) p.tile = [x,y]; else p.empty = [x,y];
+        showChoices();
+    }
+
+    // ── Pie swap ──
+
+    function canPieSwap(ignoreGenerating) {
+        return turn===1 && currentMoveIndex===1 && !gameOver && !pending && (ignoreGenerating || !isGenerating);
+    }
+
+    function performPieSwap(ignoreGenerating) {
+        if (!canPieSwap(ignoreGenerating)) { setMessage("Swap only available as White's first move."); return; }
+        if (currentMoveIndex<gameHistory.length-1) {
+            const next=gameHistory[currentMoveIndex+1];
+            if (next.lastWasPieSwap) { currentMoveIndex++; loadGameState(gameHistory[currentMoveIndex]); updateReplayButtons(); updateLastMoveDisplay(); return; }
+            else gameHistory=gameHistory.slice(0,currentMoveIndex+1);
+        }
+        const st=saveGameState();
+        st.turn=1; st.lastWasPieSwap=true; st.notation='WSwap';
+        gameHistory.push(st); currentMoveIndex++;
+        clearMessage(); renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
+        if (!gameOver && !isGenerating) setTimeout(makeBotReply, 0);
+    }
+
+    // ── Replay ──
+
+    function replayStart() {
+        if (pending) cancelPending();
+        currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
+        updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function replayBack() {
+        if (pending) { cancelPending(); return; }
+        if (currentMoveIndex>0) {
+            currentMoveIndex--;
+            loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+            renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+        }
+    }
+
+    function replayForward() {
+        if (pending) cancelPending();
+        if (currentMoveIndex < gameHistory.length-1) {
+            currentMoveIndex++;
+            loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+            renderBoard(); updateStatus();
+            updateReplayButtons();
+            updateLastMoveDisplay();
+        }
+    }
+
+    function replayEnd() {
+        if (pending) cancelPending();
+        currentMoveIndex=gameHistory.length-1;
+        loadGameState(gameHistory[currentMoveIndex]); clearMessage(); updateReplayButtons();
+    }
+
+    function updateReplayButtons() {
+        const s=document.querySelector('button[onmousedown="replayStart()"]');
+        const b=document.querySelector('button[onmousedown="replayBack()"]');
+        const f=document.querySelector('button[onmousedown="replayForward()"]');
+        const e=document.querySelector('button[onmousedown="replayEnd()"]');
+        const r=document.getElementById('random-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        else {
+            s.disabled=b.disabled=(currentMoveIndex===0);
+            f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
+            r.disabled=false;
+        }
+    }
+
+    function updateStatus() {
+        const el=document.getElementById('turn-status');
+        if (gameOver) el.innerHTML=(blackWins?blackStoneSVG:whiteStoneSVG)+' wins!';
+        else el.innerHTML=(turn===0?blackStoneSVG:whiteStoneSVG)+' to move';
+        adjustHeaderLayout();
+    }
+
+    // ── Bot / random game ──
+
+    const BOT_ON_SVG  = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5"/><rect x="13.5" y="7" width="3.5" height="3.5" rx="0.5"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+    const BOT_OFF_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+
+    function toggleBotReply() {
+        botReply = !botReply;
+        const btn = document.getElementById('bot-reply-button');
+        btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
+        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
+        if (botReply) setTimeout(makeBotReply, 0);
+    }
+
+    // Could a tile made from the disk at (x,y) ever be used in a resolution step?
+    // Stones never leave the board and never change color, so this can be judged from
+    // permanent facts. A step needs an EMPTY neighbor E of the tile that is an empty corner
+    // of a naked diagonal, i.e. a 2x2 square holding E, with E's two orthogonal neighbors
+    // in that square (P,Q) own-colored and E's diagonal opposite F not own-colored.
+    // The tile is useless forever if every such square is already dead for every empty
+    // neighbor E: F is already own-colored, or P or Q is an opponent stone, or the square
+    // is off the board. (A tile with no empty neighbor at all is the special case.)
+    function tileMayBeUseful(x, y, color) {
+        const own = v => v!==null && v%2===color, opp = v => v!==null && v%2!==color;
+        for (const [dx,dy] of DIRS) {
+            // every empty point the tile could reach (see ROOK_TILES), up to the first piece or edge
+            for (let step=1; step<=reach(); step++) {
+                const ex=x+dx*step, ey=y+dy*step;
+                if (ex<0||ex>=SIZE||ey<0||ey>=SIZE||board[ex][ey]!==null) break;
+                for (const sx of [-1,1]) for (const sy of [-1,1]) {
+                    const fx=ex+sx, fy=ey+sy;
+                    if (fx<0||fx>=SIZE||fy<0||fy>=SIZE) continue;
+                    if (own(board[fx][fy]) || opp(board[ex+sx][ey]) || opp(board[ex][ey+sy])) continue;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Play a uniformly random legal action (place / make tile), resolving naked
+    // diagonals with a randomly chosen legal sequence. Returns false if none exists.
+    function playRandomMove() {
+        const color = turn, cands = [];
+        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) {
+            if (board[x][y]===null) cands.push(['place',x,y]);
+            else if (board[x][y]===color && tileMayBeUseful(x,y,color)) cands.push(['tile',x,y]);
+        }
+        shuffle(cands);
+        for (const [type,x,y] of cands) {
+            if (type==='place') {
+                board[x][y] = color;
+                let steps = [];
+                if (nakedList(board).length) {
+                    if (solve(board, color, false) === null) { board[x][y] = null; continue; }
+                    // resolve like the interactive game: automatic steps, random choice otherwise
+                    while (nakedList(board).length) {
+                        const {o, opts} = nextForcedStep(color);
+                        const pick = o || opts[Math.floor(Math.random()*opts.length)];
+                        steps.push(Object.assign(rankedStep(board, color, pick), {auto:!!o}));
+                        applyOpt(board, pick, color);
+                    }
+                }
+                finalizeTurn('place', x, y, steps, true);
+                return true;
+            } else {
+                board[x][y] = color+2;
+                finalizeTurn('tile', x, y, [], true);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function makeBotReply() {
+        if (!botReply || gameOver || isGenerating || pending) return;
+        playRandomMove();
+    }
+
+    const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    const STOP_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`;
+
+    function fixSquareButtons() {
+        document.querySelectorAll('.sq').forEach(btn => {
+            btn.style.width = '';
+            btn.style.width = btn.offsetHeight + 'px';
+        });
+    }
+
+    function fixSaveLoadWidths() {
+        for (const [id, label] of [['save-options', 'Save'], ['load-options', 'Load']]) {
+            const sel = document.getElementById(id);
+            const clone = sel.cloneNode(false);
+            const opt = document.createElement('option');
+            opt.textContent = label;
+            clone.appendChild(opt);
+            clone.style.cssText = 'position:absolute;visibility:hidden;width:auto;';
+            document.body.appendChild(clone);
+            const w = clone.offsetWidth;
+            document.body.removeChild(clone);
+            sel.style.width = w + 'px';
+        }
+    }
+
+    function stopGeneration() {
+        if (generationInterval) {
+            clearInterval(generationInterval); generationInterval=null; isGenerating=false;
+            const r=document.getElementById('random-button');
+            r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
+            r.title=r.dataset.tooltip='Generate random game';
+            updateReplayButtons(); renderBoard();
+        }
+    }
+
+    function generateRandomGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        if (pending) cancelPending();
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true;
+        const r=document.getElementById('random-button');
+        r.innerHTML=STOP_SVG;
+        r.title=r.dataset.tooltip='Stop generation';
+        r.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
+
+        generationInterval=setInterval(()=>{
+            if (gameOver || gameHistory.length > SIZE*SIZE*6) { stopGeneration(); return; }
+            if (canPieSwap(true)&&Math.random()<0.5) { performPieSwap(true); return; }
+            if (!playRandomMove()) { stopGeneration(); return; }
+            if (gameOver) stopGeneration();
+        },1);
+    }
+
+    // ── Save / Load ──
+
+    function generateGameRecordText() {
+        const moves=[SIZE+'x'+SIZE];
+        for (let i=1;i<gameHistory.length;i++) if (gameHistory[i].notation) moves.push(gameHistory[i].notation);
+        return moves.join(' ');
+    }
+
+    function generateGameLink() {
+        const enc=btoa(generateGameRecordText()).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+        return window.location.origin+window.location.pathname+'#g='+enc;
+    }
+
+    function extractEncodedFromInput(input) {
+        const t=(input||'').trim();
+        const m=t.match(/(?:^|[#&?])g=([A-Za-z0-9_-]+)/);
+        return m ? m[1] : t;
+    }
+
+    function loadGameFromLinkText(input) {
+        const encoded=extractEncodedFromInput(input);
+        if (!encoded) { setMessage("Error: No game link found."); return false; }
+        try {
+            let b64=encoded.replace(/-/g,'+').replace(/_/g,'/');
+            while (b64.length%4) b64+='=';
+            return processGameRecordText(atob(b64));
+        } catch (e) {
+            setMessage("Error: Invalid game link.");
+            return false;
+        }
+    }
+
+    function tryLoadFromUrlHash() {
+        if (location.hash && location.hash.slice(1).startsWith('g='))
+            loadGameFromLinkText(location.hash.slice(1));
+    }
+
+    function handleSave() {
+        const sel=document.getElementById('save-options'), opt=sel.value; if (!opt) return;
+        if (opt==='link') {
+            navigator.clipboard.writeText(generateGameLink()).then(()=>setMessage('Link copied to clipboard!'));
+            sel.value=''; return;
+        }
+        const text=generateGameRecordText();
+        if (opt==='file') {
+            const a=document.createElement('a');
+            a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+            a.download='sutura_game.txt'; a.click();
+        } else if (opt==='clipboard') {
+            navigator.clipboard.writeText(text).then(()=>setMessage('Copied to clipboard!'));
+        }
+        sel.value='';
+    }
+
+    function handleLoad() {
+        const sel=document.getElementById('load-options'), opt=sel.value;
+        if (opt==='file') document.getElementById('load-input').click();
+        else if (opt==='clipboard') navigator.clipboard.readText().then(t=>processGameRecordText(t));
+        else if (opt==='link') navigator.clipboard.readText().then(t=>loadGameFromLinkText(t));
+        sel.value='';
+    }
+
+    function processGameRecordText(rawText) {
+        const moveText=(rawText||'').trim();
+        if (!moveText) { setMessage("Error: Empty game record."); return false; }
+        const moves=moveText.split(/\s+/);
+        const sm=moves[0].match(/^(\d+)[-x×*\uFFFD](\d+)$/);
+        if (!sm) { setMessage("Error: Must start with board size (e.g. 13x13)."); return false; }
+        const ns=parseInt(sm[1]);
+        if (sm[1]!==sm[2]||ns<3||ns>19) { setMessage("Error: Invalid board size."); return false; }
+        resetGame(ns); document.getElementById('board-size').value=ns;
+
+        const fail=msg=>{ setMessage(msg); renderBoard(); return false; };
+        let tempTurn=0;
+        for (let i=1;i<moves.length;i++) {
+            const mv=moves[i]; if (!mv) continue;
+            if (mv.toLowerCase()==='wswap') {
+                if (tempTurn!==1||currentMoveIndex!==1) return fail("Error: WSwap only legal as White's first move.");
+                turn=1;
+                const st=saveGameState(); st.turn=1; st.lastWasPieSwap=true; st.notation='WSwap';
+                gameHistory.push(st); currentMoveIndex++; continue;
+            }
+            const mm=mv.match(/^([BW])([a-z])(\d+)((?:-[a-z]\d+[nsew]\d*)*)$/);
+            if (!mm) return fail("Error: Invalid move: "+mv);
+            const [,pc,col,row,stepStr]=mm, pl=pc==='B'?0:1;
+            if (pl!==tempTurn) return fail("Error: Move out of turn: "+mv);
+            const x=ns-parseInt(row), y=col.charCodeAt(0)-97;
+            if (x<0||x>=ns||y<0||y>=ns) return fail("Error: Move out of bounds: "+mv);
+
+            const steps=[];
+            const isTile = board[x][y]===pl;
+            if (isTile) {
+                if (!tileMayBeUseful(x,y,pl)) return fail("Error: Useless tile: "+mv);
+                board[x][y]=pl+2;
+                if (stepStr) return fail("Error: Unexpected resolution steps: "+mv);
+            } else {
+                if (board[x][y]!==null) return fail("Error: Position occupied: "+mv);
+                board[x][y]=pl;
+                const toks=[...stepStr.matchAll(/-([a-z])(\d+)([nsew])(\d*)/g)].map(m=>{
+                    const [dx,dy]=deltaFromDir(m[3]);
+                    return {tr:ns-parseInt(m[2]), tc:m[1].charCodeAt(0)-97, dx, dy, rank:m[4]?parseInt(m[4]):1};
+                });
+                const placed=board.map(r=>[...r]);
+                let res=resolveCompact(pl,toks);                 // compact: automatic steps left out
+                if (!res) {                                      // verbose: every step listed
+                    board=placed.map(r=>[...r]);
+                    const v=resolveVerbose(pl,toks);
+                    if (!v) return fail("Error: Illegal or incomplete resolution: "+mv);
+                    const vKey=boardKey(board);
+                    board=placed.map(r=>[...r]);
+                    const norm=normalizeToCompact(pl,v);         // store it in compact form if that reproduces the board
+                    if (norm && boardKey(board)===vKey) res=norm;
+                    else { board=placed.map(r=>[...r]); res=resolveVerbose(pl,toks); }
+                }
+                steps.push(...res);
+            }
+            lastMarks=[[x,y]];
+            for (const s of steps) lastMarks.push([s.tr,s.tc,1],[s.er,s.ec]);
+            tempTurn=tempTurn===0?1:0; turn=tempTurn;
+            const st=saveGameState();
+            st.notation=buildNotation(pl,isTile?'tile':'place',x,y,steps);
+            gameHistory.push(st); currentMoveIndex++;
+            blackWins=st.blackWins; whiteWins=st.whiteWins; gameOver=st.gameOver;
+        }
+
+        turn=tempTurn;
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay(); clearMessage();
+        return true;
+    }
+
+    function loadGame(event) {
+        const f=event.target.files[0]; if (!f) return;
+        const r=new FileReader();
+        r.onload=e=>processGameRecordText(e.target.result);
+        r.readAsText(f); event.target.value='';
+    }
+
+    function updateLastMoveDisplay() {
+        const txt=document.getElementById('last-move-text'), btn=document.getElementById('copy-move');
+        const st=gameHistory[currentMoveIndex];
+        if (currentMoveIndex<=0||!st||!st.notation) { txt.textContent=''; btn.style.display='none'; return; }
+        txt.textContent=st.notation; btn.style.display='inline-flex';
+    }
+
+    function copyLastMove() {
+        const t=document.getElementById('last-move-text').textContent;
+        if (t) navigator.clipboard.writeText(t)
+            .then(()=>{ setMessage('Move copied!'); setTimeout(()=>{ if (document.getElementById('message').textContent==='Move copied!') clearMessage(); },2000); })
+            .catch(()=>{ setMessage('Failed to copy!'); setTimeout(()=>{ if (document.getElementById('message').textContent==='Failed to copy!') clearMessage(); },2000); });
+    }
+
+    // ── Layout helpers ──
+
+    function getTotalMaxWidth() {
+        const controls=document.querySelector('.replay-controls'), els=controls.querySelectorAll('button,select');
+        const s=getComputedStyle(els[0]);
+        const ew=parseFloat(s.maxWidth)+parseFloat(s.paddingLeft)+parseFloat(s.paddingRight)+parseFloat(s.borderLeftWidth)+parseFloat(s.borderRightWidth);
+        return ew*els.length+parseFloat(getComputedStyle(controls).gap)*(els.length-1);
+    }
+
+    function updateButtonTooltips() {
+        const els=[...document.querySelectorAll('.replay-controls button'),...document.querySelectorAll('.replay-controls select')];
+        const wide=window.innerWidth>=getTotalMaxWidth();
+        els.forEach(el=>{
+            const tooltip=el.dataset.tooltip;
+            if (!tooltip) return;
+            const squareButton = el.classList.contains('sq');
+            if (squareButton||!wide) el.setAttribute('title',tooltip);
+            else el.removeAttribute('title');
+        });
+    }
+
+    function adjustHeaderLayout() {
+        const hdr=document.querySelector('.header'),sl=document.querySelector('.status-left'),cr=document.querySelector('.controls-right');
+        sl.style.position=cr.style.position='absolute'; sl.style.left='0'; cr.style.right='0';
+        const ov=sl.offsetWidth+cr.offsetWidth-hdr.offsetWidth;
+        if (ov>0) { sl.style.left=`-${ov/2}px`; cr.style.right=`-${ov/2}px`; }
+    }
+
+    // ── Mouse cool-off ──
+    // Any mouse press (board points, buttons, selects) within 100 ms of the previous accepted press
+    // is ignored, so an accidental quick second click can't trigger a second action (a swap right
+    // after a placement, a cancel, a tile pick...). Set CLICK_COOLOFF_MS to 0 to switch it off.
+    const CLICK_COOLOFF_MS = 100;
+    let lastMouseDown = -Infinity;
+    window.addEventListener('mousedown', e => {
+        const now = performance.now();
+        if (now - lastMouseDown < CLICK_COOLOFF_MS) { e.stopPropagation(); e.preventDefault(); return; }
+        lastMouseDown = now;
+    }, true);   // capture phase: runs before any onmousedown handler on the target
+
+    // ── Init ──
+    resetGame(SIZE); updateButtonTooltips(); adjustHeaderLayout(); fixSquareButtons(); fixSaveLoadWidths();
+    tryLoadFromUrlHash();
+    window.addEventListener('hashchange', tryLoadFromUrlHash);
+    document.getElementById('copy-move').addEventListener('mousedown', copyLastMove);
+
+    [document.getElementById('board-size'),document.getElementById('save-options'),document.getElementById('load-options')].forEach(sel=>{
+        sel.addEventListener('keydown',e=>{ if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault(); });
+    });
+
+    window.addEventListener('resize',()=>{
+        initBoard(); renderBoard(); if (pending) showChoices();
+        updateButtonTooltips(); fixSquareButtons(); fixSaveLoadWidths();
+        adjustHeaderLayout();
+    });
+
+    window.addEventListener('wheel',e=>{ e.preventDefault(); if (e.deltaY>0) replayForward(); else replayBack(); },{passive:false});
+
+    document.addEventListener('DOMContentLoaded', updateButtonTooltips);
+    document.querySelectorAll('.replay-controls select').forEach(sel=>{
+        sel.addEventListener('change',()=>{ updateButtonTooltips(); if (sel.id==='save-options'||sel.id==='load-options') sel.value=''; sel.blur(); });
+    });
+
+    window.addEventListener('keydown',e=>{
+        const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
+        const keys=['r','b','i','o','a','s','x','z','c','arrowup','arrowdown','arrowleft','arrowright'];
+        if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
+        else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
+        else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
+        else return;
+        const bss=document.getElementById('board-size');
+        switch(e.key.toLowerCase()) {
+            case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 'b': toggleBotReply(); break;
+            case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
+            case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
+            case 'a': {const l=document.getElementById('load-options');if(l){l.value='file';l.dispatchEvent(new Event('change'));}} break;
+            case 's': {const s=document.getElementById('save-options');if(s){s.value='file';s.dispatchEvent(new Event('change'));}} break;
+            case 'z': {const l=document.getElementById('load-options');if(l){l.value='clipboard';l.dispatchEvent(new Event('change'));}} break;
+            case 'x': {const s=document.getElementById('save-options');if(s){s.value='clipboard';s.dispatchEvent(new Event('change'));}} break;
+            case 'c': copyLastMove(); break;
+        }
+        if (ae.tagName!=='SELECT'&&!inp) {
+            switch(e.key) {
+                case 'ArrowUp': replayStart(); break; case 'ArrowDown': replayEnd(); break;
+                case 'ArrowLeft': replayBack(); break; case 'ArrowRight': replayForward(); break;
+            }
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ratoon</title>
+    <style>
+        html, body { margin:0;padding:0;height:100vh;width:100vw;overflow:hidden;background-color:#f0f0f0;display:flex;justify-content:center;align-items:center; }
+        .game-container { display:flex;flex-direction:column;width:100vw;max-width:100%; }
+        .header { width:min(100vw,calc(100vh - 100px));height:50px;position:relative;display:flex;justify-content:space-between;align-items:center;margin:0 auto;overflow:visible; }
+        .status-left { font-family:Arial,sans-serif;font-size:1.2em;display:flex;align-items:center;white-space:nowrap;position:absolute;left:0;z-index:1;padding-right:0.5em; }
+        .controls-right { font-family:Arial,sans-serif;display:flex;align-items:center;white-space:nowrap;position:absolute;right:0;z-index:1;gap:0.5em; }
+        .board-container { display:flex;justify-content:center;align-items:center;width:100%;background-color:#f0f0f0; }
+        .footer { width:100%;height:50px;display:flex;justify-content:center;align-items:center; }
+        .board { width:min(100vw,calc(100vh - 100px));height:min(100vw,calc(100vh - 100px));background-color:#d9a359;position:relative;display:flex;justify-content:center;align-items:center; }
+        #last-move-text { font-family:Arial,sans-serif;font-size:1.2em;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0; }
+        #copy-move { font-size:1.2em;padding:0;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center; }
+        .copy-icon { width:1em;height:1em;vertical-align:middle; }
+        #copy-move:hover .copy-icon path { fill:#555; }
+        .grid { display:grid;width:100%;height:100%;position:relative; }
+        .lines { position:absolute;width:100%;height:100%;z-index:0; }
+        .point { position:relative;cursor:pointer; }
+        .stone { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:100%;border-radius:50%;box-sizing:border-box; }
+        .black { background:black; }
+        .white { background:white;border:2px solid black; }
+        .point.last-move::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:red;z-index:3; }
+        .point.cascade-choice::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:rgb(128,128,128);z-index:3; }
+        .replay-controls { display:flex;flex-wrap:nowrap;width:100%;gap:0.5em;overflow:hidden;justify-content:center; }
+        .replay-controls button,.replay-controls select { flex:0 1 auto;padding:0.3em 0.5em;font-size:1em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease;min-width:0;text-overflow:clip;overflow:hidden;white-space:nowrap;max-width:100px; }
+        button,select { font-size:1em;padding:0.3em 0.5em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease; }
+        button:not(:disabled):hover,select:hover { background:#FFF5E9; }
+        select { cursor:pointer;text-align:center; }
+        .replay-controls button:disabled { cursor:not-allowed;opacity:0.5; }
+        .stone-icon { width:1em;height:1em;vertical-align:middle;margin-right:0.5em; }
+        #message { font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
+        #random-button { flex:0 1 auto;min-width:0; }
+        #bot-reply-button { flex:0 1 auto;min-width:0;max-width:8em; }
+        .sq { padding:0 !important; display:flex !important; align-items:center; justify-content:center; flex-shrink:0; }
+        #save-options, #load-options { flex:0 1 auto;min-width:0;text-align:center; }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <div class="status-left" id="turn-status"></div>
+        <div id="reserve-status" style="font-family:Arial,sans-serif;font-size:1.2em;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);z-index:1;display:flex;align-items:center;"></div>
+        <div class="controls-right">
+            <div id="last-move-display" style="display:flex;align-items:center;gap:0.5em;">
+                <span id="last-move-text"></span>
+                <button id="copy-move" title="Copy last move" style="display:none;">
+                    <svg class="copy-icon" viewBox="0 0 24 24"><path fill="black" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="board-container">
+        <div class="board" id="board">
+            <div class="lines" id="lines"></div>
+            <div class="grid" id="grid"></div>
+        </div>
+        <div id="message"></div>
+    </div>
+    <div class="footer">
+        <div class="replay-controls">
+            <button class="sq" onmousedown="replayStart()" title="Go to start" data-tooltip="Go to start"><<</button>
+            <button class="sq" onmousedown="replayBack()" title="Previous move" data-tooltip="Previous move"><</button>
+            <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
+            <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
+            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game" data-tooltip="Generate random game" data-tooltip-alt="Stop generation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply" data-tooltip="Bot reply is OFF" data-tooltip-alt="Bot reply is ON"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
+            <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
+                <option value="" disabled selected hidden>Save</option>
+                <option value="file">To file</option>
+                <option value="clipboard">To clipboard</option>
+                <option value="link">To link</option>
+            </select>
+            <select id="load-options" onchange="handleLoad()" data-tooltip="Load game">
+                <option value="" disabled selected hidden>Load</option>
+                <option value="file">From file</option>
+                <option value="clipboard">From clipboard</option>
+                <option value="link">From link</option>
+            </select>
+            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size">
+                <option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
+                <option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option>
+                <option value="9">9×9</option><option value="10">10×10</option><option value="11">11×11</option>
+                <option value="12">12×12</option><option value="13" selected>13×13</option><option value="14">14×14</option>
+                <option value="15">15×15</option><option value="16">16×16</option><option value="17">17×17</option>
+                <option value="18">18×18</option><option value="19">19×19</option>
+            </select>
+            <input type="file" id="load-input" style="display:none;" accept=".txt" onchange="loadGame(event)">
+        </div>
+    </div>
+</div>
+
+<script>
+    // ── Global mouse cool-off ──
+    // Mouse presses (buttons, board clicks) are ignored for COOLOFF_MS after the previous accepted
+    // press or board change. The wheel is deliberately exempt so continuous scrolling stays smooth. Handled once, in the capture phase, so no individual handler needs a guard.
+    // This protects against double clicks from a defective mouse (e.g. an accidental swap or a stone placed
+    // on a point that was just vacated).
+    const COOLOFF_MS = 100;
+    let lastInputTime = 0;
+    document.addEventListener('mousedown', e => {
+        if (performance.now() - lastInputTime < COOLOFF_MS) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+        lastInputTime = performance.now();
+    }, true);
+
+    let SIZE = parseInt(document.getElementById('board-size').value);
+    let board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+    let turn = 0; // 0=Black, 1=White
+    let reserve = [0, 0];      // stones in each player's reserve
+    let lastMarks = [];        // points marked as the last move (placed + removed)
+    let gameHistory = [];
+    let currentMoveIndex = -1;
+    let isGenerating = false, generationInterval = null;
+    let botReply = false;
+    let gameOver = false, blackWins = false, whiteWins = false, isDraw = false;
+
+    // ── Ratoon: in-progress turn ──
+    // phase: 'first' (nothing placed yet), 'chain' (placing from reserve), 'remove' (choosing naked-diagonal removal)
+    let cur = { placed: [], removed: [], manual: [] };
+    let snaps = [];            // within-turn undo snapshots
+    let phase = 'first';
+
+    const blackStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="black"/></svg>`;
+    const whiteStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="white" stroke="black" stroke-width="5"/></svg>`;
+
+    const coord = p => String.fromCharCode(97+p[1]) + (SIZE-p[0]);
+    const inProgress = () => cur.placed.length > 0;
+    function resetCur() { cur = { placed:[], removed:[], manual:[] }; snaps = []; phase = 'first'; }
+
+    // ── Board / state management ──
+
+    function initBoard() {
+        const gridDiv = document.getElementById('grid');
+        gridDiv.innerHTML = '';
+        const linesDiv = document.getElementById('lines');
+        linesDiv.innerHTML = '';
+
+        const canvas = document.createElement('canvas');
+        const boardSize = document.getElementById('board').offsetWidth;
+        canvas.width = boardSize; canvas.height = boardSize;
+        const ctx = canvas.getContext('2d');
+        const cellSize = boardSize / SIZE;
+
+        gridDiv.style.gridTemplateColumns = `repeat(${SIZE}, 1fr)`;
+        gridDiv.style.gridTemplateRows    = `repeat(${SIZE}, 1fr)`;
+
+        for (let i = 0; i < SIZE; i++) {
+            for (let j = 0; j < SIZE; j++) {
+                const point = document.createElement('div');
+                point.className = 'point';
+                point.dataset.x = i; point.dataset.y = j;
+                point.onmousedown = () => play(i, j);
+                point.appendChild(document.createElement('div')).className = 'stone';
+                gridDiv.appendChild(point);
+            }
+        }
+
+        ctx.strokeStyle = 'black'; ctx.lineWidth = 1;
+        for (let i = 0; i < SIZE; i++) {
+            const pos = cellSize/2 + i*cellSize;
+            ctx.beginPath(); ctx.moveTo(pos, cellSize/2); ctx.lineTo(pos, boardSize-cellSize/2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cellSize/2, pos); ctx.lineTo(boardSize-cellSize/2, pos); ctx.stroke();
+        }
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'black';
+        ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2); ctx.lineTo(boardSize-cellSize/2, cellSize/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cellSize/2, boardSize-cellSize/2); ctx.lineTo(boardSize-cellSize/2, boardSize-cellSize/2); ctx.stroke();
+        ctx.strokeStyle = 'white';
+        ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2); ctx.lineTo(cellSize/2, boardSize-cellSize/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(boardSize-cellSize/2, cellSize/2); ctx.lineTo(boardSize-cellSize/2, boardSize-cellSize/2); ctx.stroke();
+
+        // Miter the four corners
+        {
+            const e = ctx.lineWidth / 2, h = cellSize / 2, W = boardSize;
+            function tri(color, x1,y1, x2,y2, x3,y3) {
+                ctx.fillStyle = color;
+                ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3);
+                ctx.closePath(); ctx.fill();
+            }
+            tri('black', h-e,h-e, h+e,h-e, h+e,h+e);
+            tri('white', h-e,h-e, h-e,h+e, h+e,h+e);
+            tri('black', W-h-e,h-e, W-h+e,h-e, W-h-e,h+e);
+            tri('white', W-h+e,h-e, W-h+e,h+e, W-h-e,h+e);
+            tri('black', h-e,W-h+e, h+e,W-h+e, h+e,W-h-e);
+            tri('white', h-e,W-h-e, h+e,W-h-e, h-e,W-h+e);
+            tri('black', W-h-e,W-h+e, W-h+e,W-h+e, W-h-e,W-h-e);
+            tri('white', W-h+e,W-h-e, W-h+e,W-h+e, W-h-e,W-h-e);
+        }
+
+        linesDiv.appendChild(canvas);
+        updateStatus(); updateLastMoveDisplay(); updateButtonTooltips(); adjustHeaderLayout();
+    }
+
+    function hasEmpty() {
+        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) if (board[x][y]===null) return true;
+        return false;
+    }
+
+    function saveGameState() {
+        const bWins = checkWin(0), wWins = checkWin(1);
+        return { board: board.map(r=>[...r]), turn, reserve: [...reserve],
+                 marks: lastMarks.map(r=>[...r]), mv: null, swap: false,
+                 gameOver: bWins||wWins||!hasEmpty(), blackWins: bWins, whiteWins: wWins,
+                 isDraw: !bWins && !wWins && !hasEmpty() };
+    }
+
+    function loadGameState(state) {
+        board = state.board.map(r=>[...r]);
+        turn = state.turn;
+        reserve = [...state.reserve];
+        lastMarks = state.marks.map(r=>[...r]);
+        blackWins = state.blackWins; whiteWins = state.whiteWins; gameOver = state.gameOver; isDraw = state.isDraw;
+        resetCur();
+        renderBoard(); updateStatus(); updateLastMoveDisplay();
+    }
+
+    function resetGame(newSize) {
+        SIZE = newSize;
+        board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+        turn = 0; reserve = [0, 0]; lastMarks = [];
+        gameOver = false; blackWins = false; whiteWins = false; isDraw = false;
+        resetCur();
+        gameHistory = [saveGameState()]; currentMoveIndex = 0;
+        clearMessage(); initBoard(); renderBoard(); updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function changeBoardSize() {
+        resetGame(parseInt(document.getElementById('board-size').value));
+    }
+
+    function setMessage(msg) { document.getElementById('message').textContent = msg; }
+    function clearMessage()  { document.getElementById('message').textContent = ''; }
+
+    function getChain(x, y, color, visited=new Set()) {
+        if (x<0||x>=SIZE||y<0||y>=SIZE||visited.has(`${x},${y}`)||board[x][y]!==color) return [];
+        visited.add(`${x},${y}`);
+        const chain = [[x,y]];
+        for (const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]) chain.push(...getChain(x+dx,y+dy,color,visited));
+        return chain;
+    }
+
+    function checkWin(color) {
+        const visited = new Set();
+        if (color===0) { // Black: top row → bottom row
+            for (let y=0;y<SIZE;y++)
+                if (board[0][y]===0&&!visited.has(`0,${y}`))
+                    if (getChain(0,y,0,visited).some(([x])=>x===SIZE-1)) return true;
+        } else { // White: left col → right col
+            for (let x=0;x<SIZE;x++)
+                if (board[x][0]===1&&!visited.has(`${x},0`))
+                    if (getChain(x,0,1,visited).some(([,y])=>y===SIZE-1)) return true;
+        }
+        return false;
+    }
+
+    function renderBoard() {
+        lastInputTime = performance.now(); // board change (own move, bot reply, replay, load) restarts the global cool-off
+        const points = document.getElementsByClassName('point');
+        const prog = inProgress();
+        const marks = prog ? cur.placed.concat(cur.removed) : lastMarks;
+        let hl = [];
+        if (!gameOver && prog) {
+            if (phase==='chain') hl = allowedNext();
+            else if (phase==='remove') hl = getCands();
+        }
+        for (let i=0;i<SIZE;i++) for (let j=0;j<SIZE;j++) {
+            const point = points[i*SIZE+j];
+            const stone = point.firstChild;
+            stone.className = 'stone';
+            if (board[i][j]===0) stone.classList.add('black');
+            else if (board[i][j]===1) stone.classList.add('white');
+            point.classList.toggle('last-move', marks.some(([a,b])=>a===i&&b===j));
+            point.classList.toggle('cascade-choice', hl.some(([a,b])=>a===i&&b===j));
+        }
+    }
+
+    // ── Ratoon: engine ──
+
+    function getAdjacentEmpty(x, y) {
+        const r = [];
+        for (const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]) {
+            const nx=x+dx, ny=y+dy;
+            if (nx>=0&&nx<SIZE&&ny>=0&&ny<SIZE&&board[nx][ny]===null) r.push([nx,ny]);
+        }
+        return r;
+    }
+
+    // Place a stone for the current player. Every stone after the first comes from the reserve.
+    function placeStone(x, y) {
+        board[x][y] = turn;
+        if (cur.placed.length > 0) reserve[turn]--;
+        cur.placed.push([x,y]);
+    }
+
+    // Every stone placed this turn must touch (orthogonally) a stone already placed this turn,
+    // so the stones placed in one turn always form a single connected group.
+    function allowedNext() {
+        const seen = new Set(), res = [];
+        for (const [px,py] of cur.placed)
+            for (const [a,b] of getAdjacentEmpty(px, py)) {
+                const k = a+','+b;
+                if (!seen.has(k)) { seen.add(k); res.push([a,b]); }
+            }
+        return res;
+    }
+
+    // True if another reserve stone can be placed. Unplaced reserve is never discarded:
+    // when no more stones can be placed it simply stays in the reserve.
+    function afterPlacement() {
+        return reserve[turn] > 0 && allowedNext().length > 0;
+    }
+
+    // All naked diagonals of the mover's color, as pairs of points.
+    function nakedPairs() {
+        const res = [];
+        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) {
+            if (board[x][y]!==turn) continue;
+            for (const [dx,dy] of [[1,1],[1,-1]]) {
+                const nx=x+dx, ny=y+dy;
+                if (nx<0||nx>=SIZE||ny<0||ny>=SIZE||board[nx][ny]!==turn) continue;
+                if (board[nx][y]!==turn && board[x][ny]!==turn) res.push([[x,y],[nx,ny]]);
+            }
+        }
+        return res;
+    }
+
+    // For each naked diagonal: if exactly one stone was NOT placed this turn, that stone is removed
+    // automatically (forced). Otherwise (both old, or both just-placed) the player picks either stone (choice).
+    function removalState() {
+        const isNew = (a,b) => cur.placed.some(([x,y])=>x===a&&y===b);
+        const forced = new Map(), choice = [];
+        for (const pair of nakedPairs()) {
+            const r = pair.filter(([a,b])=>!isNew(a,b));
+            if (r.length===1) forced.set(r[0][0]+','+r[0][1], r[0]);
+            else choice.push(...pair);
+        }
+        return { forced: [...forced.values()], choice };
+    }
+
+    function getCands() { return removalState().choice; }
+
+    function removeStone(x, y, manual) {
+        board[x][y] = null; reserve[turn]++;
+        cur.removed.push([x,y]);
+        if (manual) cur.manual.push([x,y]);
+    }
+
+    // Auto-remove all forced stones simultaneously (repeating while new ones appear).
+    // Returns the stones the player must choose from, or [] when the turn's removals are done.
+    function resolveRemovals() {
+        while (true) {
+            const st = removalState();
+            if (st.forced.length) { st.forced.forEach(([x,y])=>removeStone(x,y,false)); continue; }
+            return st.choice;
+        }
+    }
+
+    // Commit the finished turn to history and hand over to the next player.
+    function commitTurn() {
+        const mv = (turn===0?'B':'W') + coord(cur.placed[0]) + cur.placed.slice(1).map(r=>'+'+coord(r)).join('') +
+                   cur.manual.map(r=>'-'+coord(r)).join('');
+        lastMarks = cur.placed.concat(cur.removed);
+        turn = turn===0?1:0;
+        resetCur();
+        const st = saveGameState(); st.mv = mv;
+        if (currentMoveIndex < gameHistory.length-1) gameHistory = gameHistory.slice(0, currentMoveIndex+1);
+        gameHistory.push(st); currentMoveIndex++;
+        blackWins=st.blackWins; whiteWins=st.whiteWins; gameOver=st.gameOver; isDraw=st.isDraw;
+    }
+
+    function finalizeTurn() {
+        commitTurn();
+        clearMessage();
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+        if (!gameOver) setTimeout(makeBotReply, 0);
+    }
+
+    // Advance the interactive turn after any action.
+    function step() {
+        clearMessage();
+        if (phase !== 'remove' && afterPlacement()) { phase = 'chain'; renderBoard(); updateStatus(); return; }
+        if (resolveRemovals().length) { phase = 'remove'; renderBoard(); updateStatus(); return; }
+        finalizeTurn();
+    }
+
+    // ── Within-turn undo ──
+
+    function pushSnap(x, y) {
+        snaps.push({ board: board.map(r=>[...r]), reserve: [...reserve], phase,
+                     cur: JSON.parse(JSON.stringify(cur)), ax: x, ay: y });
+    }
+
+    function popSnap() {
+        const s = snaps.pop();
+        board = s.board; reserve = s.reserve; phase = s.phase; cur = s.cur;
+        renderBoard(); updateStatus();
+    }
+
+    // ── Play ──
+
+    function play(x, y) {
+        if (gameOver) { setMessage("Game is over!"); return; }
+
+        // Clicking the point of the last action undoes it
+        if (snaps.length) {
+            const t = snaps[snaps.length-1];
+            const removable = phase==='remove' && getCands().some(([a,b])=>a===x&&b===y);
+            if (t.ax===x && t.ay===y && !removable) { popSnap(); clearMessage(); return; }
+        }
+
+        if (phase === 'remove') {
+            if (!getCands().some(([a,b])=>a===x&&b===y)) { setMessage("Pick a highlighted stone to move to the reserve."); return; }
+            pushSnap(x, y);
+            removeStone(x, y, true);
+            step();
+            return;
+        }
+
+        if (board[x][y] !== null) {
+            if (phase==='first' && canPieSwap()) { performPieSwap(); return; }
+            if (phase==='chain') setMessage("Occupied! Pick a highlighted point.");
+            return;
+        }
+
+        if (phase === 'first') {
+            pushSnap(x, y);
+            placeStone(x, y);
+            phase = 'chain';
+            step();
+            return;
+        }
+
+        if (!allowedNext().some(([a,b])=>a===x&&b===y)) { setMessage("Place next to a stone you placed this turn. Click your last stone to undo."); return; }
+        pushSnap(x, y);
+        placeStone(x, y);
+        step();
+    }
+
+    // ── Pie swap ──
+    // On White's first turn only, White may swap sides with Black instead of moving: click a stone.
+    // The board is unchanged and White is still to move (now played by the other player); recorded as 'WSwap'.
+
+    function canPieSwap(fromGenerator) {
+        return turn===1 && currentMoveIndex===1 && !gameOver && !inProgress() && (fromGenerator || !isGenerating);
+    }
+
+    function performPieSwap(fromGenerator) {
+        if (!canPieSwap(fromGenerator)) { setMessage("Swap only available as White's first move."); return; }
+        if (currentMoveIndex<gameHistory.length-1) {
+            const next=gameHistory[currentMoveIndex+1];
+            if (next.swap) { currentMoveIndex++; loadGameState(gameHistory[currentMoveIndex]); updateReplayButtons(); return; }
+            else gameHistory=gameHistory.slice(0,currentMoveIndex+1);
+        }
+        const st=saveGameState(); st.swap=true; st.mv='WSwap';
+        gameHistory.push(st); currentMoveIndex++;
+        clearMessage(); renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
+        if (!gameOver) setTimeout(makeBotReply, 0);
+    }
+
+    // ── Replay ──
+
+    function replayStart() {
+        currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
+        updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function replayBack() {
+        if (inProgress()) { loadGameState(gameHistory[currentMoveIndex]); clearMessage(); updateReplayButtons(); return; }
+        if (currentMoveIndex>0) {
+            currentMoveIndex--;
+            loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+            updateReplayButtons();
+        }
+    }
+
+    function replayForward() {
+        if (inProgress()) return;
+        if (currentMoveIndex < gameHistory.length-1) {
+            currentMoveIndex++;
+            loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+            updateReplayButtons();
+        }
+    }
+
+    function replayEnd() {
+        currentMoveIndex=gameHistory.length-1;
+        loadGameState(gameHistory[currentMoveIndex]); clearMessage();
+        updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    function updateReplayButtons() {
+        const s=document.querySelector('button[onmousedown="replayStart()"]');
+        const b=document.querySelector('button[onmousedown="replayBack()"]');
+        const f=document.querySelector('button[onmousedown="replayForward()"]');
+        const e=document.querySelector('button[onmousedown="replayEnd()"]');
+        const r=document.getElementById('random-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        else {
+            s.disabled=b.disabled=(currentMoveIndex===0);
+            f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
+            r.disabled=false;
+        }
+    }
+
+    function updateStatus() {
+        const el=document.getElementById('turn-status');
+        if (gameOver) {
+            if (isDraw) el.innerHTML='Draw!';
+            else el.innerHTML=(blackWins?blackStoneSVG:whiteStoneSVG)+' wins!';
+        } else {
+            el.innerHTML=(turn===0?blackStoneSVG:whiteStoneSVG)+' to move';
+        }
+        document.getElementById('reserve-status').innerHTML =
+            `Reserve:<span style="margin-left:0.5em;">${blackStoneSVG}${reserve[0]}</span><span style="margin-left:0.5em;">${whiteStoneSVG}${reserve[1]}</span>`;
+        adjustHeaderLayout();
+    }
+
+    // ── Random game ──
+
+    const BOT_ON_SVG  = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5"/><rect x="13.5" y="7" width="3.5" height="3.5" rx="0.5"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+    const BOT_OFF_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
+
+    function toggleBotReply() {
+        botReply = !botReply;
+        const btn = document.getElementById('bot-reply-button');
+        btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
+        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
+        if (botReply) setTimeout(makeBotReply, 0);
+    }
+
+    const pick = a => a[Math.floor(Math.random()*a.length)];
+
+    // Play one complete random Ratoon turn for the current player.
+    function randomTurn() {
+        const empties = [];
+        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) if (board[x][y]===null) empties.push([x,y]);
+        if (!empties.length) return false;
+        resetCur();
+        const [x,y] = pick(empties);
+        placeStone(x, y);
+        while (afterPlacement()) {
+            const [nx,ny] = pick(allowedNext());
+            placeStone(nx, ny);
+        }
+        let c;
+        while ((c = resolveRemovals()).length) { const [rx,ry] = pick(c); removeStone(rx, ry, true); }
+        commitTurn();
+        return true;
+    }
+
+    function makeBotReply() {
+        if (!botReply || gameOver || isGenerating || inProgress()) return;
+        if (!randomTurn()) return;
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    const STOP_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`;
+
+    function fixSquareButtons() {
+        document.querySelectorAll('.sq').forEach(btn => {
+            btn.style.width = '';
+            btn.style.width = btn.offsetHeight + 'px';
+        });
+    }
+
+    function fixSaveLoadWidths() {
+        for (const [id, label] of [['save-options', 'Save'], ['load-options', 'Load']]) {
+            const sel = document.getElementById(id);
+            const clone = sel.cloneNode(false);
+            const opt = document.createElement('option');
+            opt.textContent = label;
+            clone.appendChild(opt);
+            clone.style.cssText = 'position:absolute;visibility:hidden;width:auto;';
+            document.body.appendChild(clone);
+            const w = clone.offsetWidth;
+            document.body.removeChild(clone);
+            sel.style.width = w + 'px';
+        }
+    }
+
+    function stopGeneration() {
+        if (generationInterval) {
+            clearInterval(generationInterval); generationInterval=null; isGenerating=false;
+            const r=document.getElementById('random-button');
+            r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
+            r.title=r.dataset.tooltip='Generate random game';
+            updateReplayButtons(); renderBoard();
+        }
+    }
+
+    function generateRandomGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        if (inProgress()) loadGameState(gameHistory[currentMoveIndex]);
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true;
+        const r=document.getElementById('random-button');
+        r.innerHTML=STOP_SVG;
+        r.title=r.dataset.tooltip='Stop generation';
+        r.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
+
+        generationInterval=setInterval(()=>{
+            if (gameOver) { stopGeneration(); return; }
+            if (canPieSwap(true) && Math.random()<0.5) { performPieSwap(true); return; }
+            if (!randomTurn()) { stopGeneration(); return; }
+            renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+            if (gameOver) stopGeneration();
+        },1);
+    }
+
+    // ── Save / Load ──
+    // Move notation: [BW][col][row]{+col row}{-col row}   e.g. Ba2+a3+a1-b2
+    //   first point = the free stone
+    //   +xy = reserve stone placed at xy, in order; each must touch a stone already placed this turn
+    //   -xy = stone moved to the reserve (only recorded when the player had a choice)
+
+    // 'WSwap' = White swapped sides instead of moving (legal only as White's first move)
+
+    const MOVE_RE = /^([BW])([a-z])(\d+)((?:\+[a-z]\d+)*)((?:-[a-z]\d+)*)$/;
+
+    function generateGameRecordText() {
+        const moves=[SIZE+'x'+SIZE];
+        for (let i=1;i<gameHistory.length;i++) if (gameHistory[i].mv) moves.push(gameHistory[i].mv);
+        return moves.join(' ');
+    }
+
+    // ── Compact binary link encoding ──
+    // [5 bits size-3][12 bits moveCount], then per move:
+    //   pos (posBits) | placedCount (9) + pos per extra placed stone | removalCount (9) + pos per removal
+    // Colors are implied by strict alternation.
+
+    class BitWriter {
+        constructor() { this.bytes=[]; this.cur=0; this.nbits=0; }
+        writeBits(value, n) {
+            for (let i=n-1;i>=0;i--) {
+                this.cur=(this.cur<<1)|((value>>i)&1); this.nbits++;
+                if (this.nbits===8) { this.bytes.push(this.cur); this.cur=0; this.nbits=0; }
+            }
+        }
+        finish() {
+            if (this.nbits>0) { this.bytes.push(this.cur<<(8-this.nbits)); this.cur=0; this.nbits=0; }
+            return new Uint8Array(this.bytes);
+        }
+    }
+
+    class BitReader {
+        constructor(bytes) { this.bytes=bytes; this.pos=0; }
+        readBits(n) {
+            let v=0;
+            for (let i=0;i<n;i++) {
+                const byteIdx=this.pos>>3, bitIdx=7-(this.pos&7);
+                v=(v<<1)|((this.bytes[byteIdx]>>bitIdx)&1);
+                this.pos++;
+            }
+            return v;
+        }
+    }
+
+    function bytesToBase64Url(bytes) {
+        let binary='';
+        for (let i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
+
+    function base64UrlToBytes(str) {
+        let b64=str.replace(/-/g,'+').replace(/_/g,'/');
+        while (b64.length%4) b64+='=';
+        const binary=atob(b64);
+        const bytes=new Uint8Array(binary.length);
+        for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+        return bytes;
+    }
+
+    function packGameRecordText(text) {
+        const parts=text.trim().split(/\s+/);
+        const size=parseInt(parts[0]);
+        const moves=parts.slice(1);
+        const pb=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const w=new BitWriter();
+        const posOf=(col,row)=>(size-parseInt(row))*size+(col.charCodeAt(0)-97);
+        w.writeBits(size-3,5);
+        w.writeBits(moves.length,12);
+        for (const mv of moves) {
+            if (mv.toLowerCase()==='wswap') { w.writeBits(0,pb); w.writeBits(511,9); continue; } // swap: placedCount sentinel 511
+            const mm=mv.match(MOVE_RE);
+            w.writeBits(posOf(mm[2],mm[3]),pb);
+            const adds=mm[4].split('+').filter(Boolean);
+            w.writeBits(adds.length,9);
+            for (const a of adds) w.writeBits(posOf(a[0],a.slice(1)),pb);
+            const rems=mm[5].split('-').filter(Boolean);
+            w.writeBits(rems.length,9);
+            for (const r of rems) w.writeBits(posOf(r[0],r.slice(1)),pb);
+        }
+        return w.finish();
+    }
+
+    function unpackGameRecordBytes(bytes) {
+        const r=new BitReader(bytes);
+        const size=r.readBits(5)+3;
+        const count=r.readBits(12);
+        const pb=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const str=idx=>String.fromCharCode(97+idx%size)+(size-Math.floor(idx/size));
+        const moves=[size+'x'+size];
+        let tempTurn=0;
+        for (let i=0;i<count;i++) {
+            const first=r.readBits(pb);
+            const nd=r.readBits(9);
+            if (nd===511) { moves.push('WSwap'); continue; } // swap does not change whose turn it is
+            let mv=(tempTurn===0?'B':'W')+str(first);
+            for (let k=0;k<nd;k++) mv+='+'+str(r.readBits(pb));
+            const nr=r.readBits(9);
+            for (let k=0;k<nr;k++) mv+='-'+str(r.readBits(pb));
+            moves.push(mv);
+            tempTurn=tempTurn===0?1:0;
+        }
+        return moves.join(' ');
+    }
+
+    function generateGameLink() {
+        const encoded=bytesToBase64Url(packGameRecordText(generateGameRecordText()));
+        return location.href.split('#')[0]+'#g='+encoded;
+    }
+
+    function extractEncodedFromInput(input) {
+        const t=(input||'').trim();
+        const m=t.match(/(?:^|[#&?])g=([A-Za-z0-9_-]+)/);
+        if (m) return m[1];
+        return t;
+    }
+
+    function loadGameFromLinkText(input) {
+        const encoded=extractEncodedFromInput(input);
+        if (!encoded) { setMessage("Error: No game link found."); return false; }
+        try {
+            return processGameRecordText(unpackGameRecordBytes(base64UrlToBytes(encoded)));
+        } catch (e) {
+            setMessage("Error: Invalid game link.");
+            return false;
+        }
+    }
+
+    function tryLoadFromUrlHash() {
+        if (location.hash && location.hash.slice(1).startsWith('g=')) loadGameFromLinkText(location.hash.slice(1));
+    }
+
+    function handleSave() {
+        const sel=document.getElementById('save-options'), opt=sel.value; if (!opt) return;
+        if (opt==='link') {
+            navigator.clipboard.writeText(generateGameLink()).then(()=>setMessage('Link copied to clipboard!'));
+            sel.value=''; return;
+        }
+        const text=generateGameRecordText();
+        if (opt==='file') {
+            const a=document.createElement('a');
+            a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+            a.download='ratoon_game.txt'; a.click();
+        } else if (opt==='clipboard') {
+            navigator.clipboard.writeText(text).then(()=>setMessage('Copied to clipboard!'));
+        }
+        sel.value='';
+    }
+
+    function handleLoad() {
+        const sel=document.getElementById('load-options'), opt=sel.value;
+        if (opt==='file') document.getElementById('load-input').click();
+        else if (opt==='clipboard') navigator.clipboard.readText().then(t=>processGameRecordText(t));
+        else if (opt==='link') navigator.clipboard.readText().then(t=>loadGameFromLinkText(t));
+        sel.value='';
+    }
+
+    function processGameRecordText(rawText) {
+        const moveText=(rawText||'').trim();
+        if (!moveText) { setMessage("Error: Empty game record."); return false; }
+        const moves=moveText.split(/\s+/);
+        const sm=moves[0].match(/^(\d+)[-x×*\uFFFD](\d+)$/);
+        if (!sm) { setMessage("Error: Must start with board size (e.g. 13x13)."); return false; }
+        const ns=parseInt(sm[1]);
+        if (sm[1]!==sm[2]||ns<3||ns>19) { setMessage("Error: Invalid board size."); return false; }
+        resetGame(ns); document.getElementById('board-size').value=ns;
+
+        const fail = msg => { loadGameState(gameHistory[currentMoveIndex]); setMessage("Error: "+msg); return false; };
+        const inB = (x,y) => x>=0&&x<ns&&y>=0&&y<ns;
+
+        for (let i=1;i<moves.length;i++) {
+            const mv=moves[i]; if (!mv) continue;
+            if (gameOver) return fail("Move after game end: "+mv);
+            if (mv.toLowerCase()==='wswap') {
+                if (turn!==1||currentMoveIndex!==1) return fail("WSwap only legal as White's first move.");
+                const st=saveGameState(); st.swap=true; st.mv='WSwap';
+                gameHistory.push(st); currentMoveIndex++; continue;
+            }
+            const mm=mv.match(MOVE_RE);
+            if (!mm) return fail("Invalid move: "+mv);
+            const [,pc,col,row,adds,remStr]=mm;
+            if ((pc==='B'?0:1)!==turn) return fail("Move out of turn: "+mv);
+            const x=ns-parseInt(row), y=col.charCodeAt(0)-97;
+            if (!inB(x,y)) return fail("Move out of bounds: "+mv);
+            if (board[x][y]!==null) return fail("Position occupied: "+mv);
+
+            resetCur();
+            placeStone(x,y);
+            for (const p of adds.split('+').filter(Boolean)) {
+                if (!afterPlacement()) return fail("Too many stones: "+mv);
+                const nx=ns-parseInt(p.slice(1)), ny=p.charCodeAt(0)-97;
+                if (!inB(nx,ny)) return fail("Stone out of bounds: "+mv);
+                if (board[nx][ny]!==null) return fail("Position occupied: "+mv);
+                if (!allowedNext().some(([a,b])=>a===nx&&b===ny)) return fail("Stone not adjacent to this turn's stones: "+mv);
+                placeStone(nx,ny);
+            }
+            if (afterPlacement()) return fail("Incomplete move: "+mv);
+
+            const spec=remStr.split('-').filter(Boolean).map(p=>[ns-parseInt(p.slice(1)),p.charCodeAt(0)-97]);
+            let si=0;
+            while (true) {
+                const c=resolveRemovals();
+                if (!c.length) break;
+                if (si>=spec.length) return fail("Missing removal choice: "+mv);
+                const [rx,ry]=spec[si++];
+                if (!c.some(([a,b])=>a===rx&&b===ry)) return fail("Illegal removal: "+mv);
+                removeStone(rx,ry,true);
+            }
+            if (si<spec.length) return fail("Illegal removal: "+mv);
+            commitTurn();
+        }
+
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay(); clearMessage();
+        return true;
+    }
+
+    function loadGame(event) {
+        const f=event.target.files[0]; if (!f) return;
+        const r=new FileReader();
+        r.onload=e=>processGameRecordText(e.target.result);
+        r.readAsText(f); event.target.value='';
+    }
+
+    function updateLastMoveDisplay() {
+        const txt=document.getElementById('last-move-text'), btn=document.getElementById('copy-move');
+        const st=gameHistory[currentMoveIndex];
+        if (currentMoveIndex<=0||!st||!st.mv) { txt.textContent=''; btn.style.display='none'; }
+        else { txt.textContent=st.mv; btn.style.display='inline-flex'; }
+        adjustHeaderLayout();
+    }
+
+    // Keep the last-move text inside the free space to the right of the reserve display.
+    // If it doesn't fit, the overflowing end is hidden and the full move is shown as a tooltip.
+    function fitLastMoveText() {
+        const hdr=document.querySelector('.header'), cr=document.querySelector('.controls-right');
+        const txt=document.getElementById('last-move-text'), midEl=document.getElementById('reserve-status');
+        const sl=document.querySelector('.status-left');
+        txt.style.maxWidth='none'; txt.removeAttribute('title');
+        if (!txt.textContent) return;
+        const hw=hdr.offsetWidth;
+        const freeFrom = (midEl && midEl.style.display!=='none') ? (hw+midEl.offsetWidth)/2 : sl.offsetWidth;
+        const rest = cr.offsetWidth - txt.offsetWidth;          // copy button + gap
+        const avail = Math.max(0, hw - freeFrom - rest - 8);
+        if (txt.offsetWidth > avail) {
+            txt.style.maxWidth = avail + 'px';
+            txt.title = txt.textContent;
+        }
+    }
+
+    function copyLastMove() {
+        const t=document.getElementById('last-move-text').textContent;
+        if (t) navigator.clipboard.writeText(t)
+            .then(()=>{ setMessage('Move copied!'); setTimeout(()=>{ if (document.getElementById('message').textContent==='Move copied!') clearMessage(); },2000); })
+            .catch(()=>{ setMessage('Failed to copy!'); setTimeout(()=>{ if (document.getElementById('message').textContent==='Failed to copy!') clearMessage(); },2000); });
+    }
+
+    // ── Layout helpers ──
+
+    function getTotalMaxWidth() {
+        const controls=document.querySelector('.replay-controls'), els=controls.querySelectorAll('button,select');
+        const s=getComputedStyle(els[0]);
+        const ew=parseFloat(s.maxWidth)+parseFloat(s.paddingLeft)+parseFloat(s.paddingRight)+parseFloat(s.borderLeftWidth)+parseFloat(s.borderRightWidth);
+        return ew*els.length+parseFloat(getComputedStyle(controls).gap)*(els.length-1);
+    }
+
+    function updateButtonTooltips() {
+        const els=[...document.querySelectorAll('.replay-controls button'),...document.querySelectorAll('.replay-controls select')];
+        const wide=window.innerWidth>=getTotalMaxWidth();
+        els.forEach(el=>{
+            const tooltip=el.dataset.tooltip;
+            if (!tooltip) return;
+            if (el.classList.contains('sq')||!wide) el.setAttribute('title',tooltip);
+            else el.removeAttribute('title');
+        });
+    }
+
+    function adjustHeaderLayout() {
+        fitLastMoveText();
+        const hdr=document.querySelector('.header'),sl=document.querySelector('.status-left'),cr=document.querySelector('.controls-right');
+        const midEl=document.getElementById('reserve-status');
+        sl.style.position=cr.style.position='absolute'; sl.style.left='0'; cr.style.right='0';
+        if (midEl && midEl.style.display!=='none') {
+            const hw=hdr.offsetWidth, lw=sl.offsetWidth, rw=cr.offsetWidth, cw=midEl.offsetWidth;
+            const centerLeft=(hw-cw)/2, centerRight=centerLeft+cw;
+            const leftPush=lw>centerLeft ? lw-centerLeft : 0;
+            const rightPush=rw>(hw-centerRight) ? rw-(hw-centerRight) : 0;
+            sl.style.left=leftPush>0?`-${leftPush}px`:'0';
+            cr.style.right=rightPush>0?`-${rightPush}px`:'0';
+        } else {
+            const ov=sl.offsetWidth+cr.offsetWidth-hdr.offsetWidth;
+            if (ov>0) { sl.style.left=`-${ov/2}px`; cr.style.right=`-${ov/2}px`; }
+        }
+    }
+
+    // ── Init ──
+    resetGame(SIZE); updateButtonTooltips(); adjustHeaderLayout(); fixSquareButtons(); fixSaveLoadWidths();
+    tryLoadFromUrlHash();
+    window.addEventListener('hashchange', tryLoadFromUrlHash);
+    document.getElementById('copy-move').addEventListener('mousedown', copyLastMove);
+
+    [document.getElementById('board-size'),document.getElementById('save-options'),document.getElementById('load-options')].forEach(sel=>{
+        sel.addEventListener('keydown',e=>{ if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault(); });
+    });
+
+    window.addEventListener('resize',()=>{
+        initBoard(); renderBoard(); updateButtonTooltips(); fixSquareButtons(); fixSaveLoadWidths();
+        adjustHeaderLayout();
+    });
+
+    window.addEventListener('wheel',e=>{ e.preventDefault(); if (e.deltaY>0) replayForward(); else replayBack(); },{passive:false});
+
+    document.addEventListener('DOMContentLoaded', updateButtonTooltips);
+    document.querySelectorAll('.replay-controls select').forEach(sel=>{
+        sel.addEventListener('change',()=>{ updateButtonTooltips(); if (sel.id==='save-options'||sel.id==='load-options') sel.value=''; sel.blur(); });
+    });
+
+    window.addEventListener('keydown',e=>{
+        const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
+        const keys=['r','b','i','o','a','s','x','z','c','arrowup','arrowdown','arrowleft','arrowright'];
+        if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
+        else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
+        else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
+        else return;
+        const bss=document.getElementById('board-size');
+        switch(e.key.toLowerCase()) {
+            case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 'b': toggleBotReply(); break;
+            case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
+            case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
+            case 'a': {const l=document.getElementById('load-options');if(l){l.value='file';l.dispatchEvent(new Event('change'));}} break;
+            case 's': {const s=document.getElementById('save-options');if(s){s.value='file';s.dispatchEvent(new Event('change'));}} break;
+            case 'z': {const l=document.getElementById('load-options');if(l){l.value='clipboard';l.dispatchEvent(new Event('change'));}} break;
+            case 'x': {const s=document.getElementById('save-options');if(s){s.value='clipboard';s.dispatchEvent(new Event('change'));}} break;
+            case 'c': copyLastMove(); break;
+        }
+        if (ae.tagName!=='SELECT'&&!inp) {
+            switch(e.key) {
+                case 'ArrowUp': replayStart(); break; case 'ArrowDown': replayEnd(); break;
+                case 'ArrowLeft': replayBack(); break; case 'ArrowRight': replayForward(); break;
+            }
+        }
+    });
+</script>
+</body>
+</html>
