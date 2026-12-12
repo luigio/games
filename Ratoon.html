@@ -628,9 +628,14 @@
     }
 
     // ── Compact binary link encoding ──
-    // [5 bits size-3][12 bits moveCount], then per move:
-    //   pos (posBits) | placedCount (9) + pos per extra placed stone | removalCount (9) + pos per removal
+    // [5 bits 31 = format marker][5 bits size-3][12 bits moveCount][1 bit swapFlag], then per move:
+    //   pos (posBits) | 1 bit "has extras" | if set: gamma(placedCount+1), gamma(removalCount+1),
+    //   then one pos per extra placed stone and one per removal
+    // A plain move therefore costs posBits+1 bits. Elias-gamma codes 0 in a single bit.
+    // WSwap is only legal as the second move, so it is one header flag instead of a per-move code.
     // Colors are implied by strict alternation.
+    // Links made before this format start with 5 bits holding size-3 (0..16), never 31, so the
+    // loader tells them apart and still reads them (unpackLegacyBytes).
 
     class BitWriter {
         constructor() { this.bytes=[]; this.cur=0; this.nbits=0; }
@@ -639,6 +644,11 @@
                 this.cur=(this.cur<<1)|((value>>i)&1); this.nbits++;
                 if (this.nbits===8) { this.bytes.push(this.cur); this.cur=0; this.nbits=0; }
             }
+        }
+        writeGamma(n) { // n >= 1
+            const len=31-Math.clz32(n);
+            this.writeBits(0,len);
+            this.writeBits(n,len+1);
         }
         finish() {
             if (this.nbits>0) { this.bytes.push(this.cur<<(8-this.nbits)); this.cur=0; this.nbits=0; }
@@ -656,6 +666,11 @@
                 this.pos++;
             }
             return v;
+        }
+        readGamma() {
+            let z=0;
+            while (this.readBits(1)===0) { if (++z>24||this.pos>this.bytes.length*8) throw new Error('bad gamma'); }
+            return (1<<z)|this.readBits(z);
         }
     }
 
@@ -681,23 +696,56 @@
         const pb=Math.max(1,Math.ceil(Math.log2(size*size)));
         const w=new BitWriter();
         const posOf=(col,row)=>(size-parseInt(row))*size+(col.charCodeAt(0)-97);
+        const swapAt=moves.findIndex(m=>m.toLowerCase()==='wswap');
+        if (swapAt>=0&&swapAt!==1) throw new Error('WSwap must be the second move');
+        w.writeBits(31,5);
         w.writeBits(size-3,5);
         w.writeBits(moves.length,12);
-        for (const mv of moves) {
-            if (mv.toLowerCase()==='wswap') { w.writeBits(0,pb); w.writeBits(511,9); continue; } // swap: placedCount sentinel 511
-            const mm=mv.match(MOVE_RE);
+        w.writeBits(swapAt===1?1:0,1);
+        for (let i=0;i<moves.length;i++) {
+            if (i===swapAt) continue;
+            const mm=moves[i].match(MOVE_RE);
+            if (!mm) throw new Error('bad move '+moves[i]);
             w.writeBits(posOf(mm[2],mm[3]),pb);
             const adds=mm[4].split('+').filter(Boolean);
-            w.writeBits(adds.length,9);
-            for (const a of adds) w.writeBits(posOf(a[0],a.slice(1)),pb);
             const rems=mm[5].split('-').filter(Boolean);
-            w.writeBits(rems.length,9);
+            if (!adds.length&&!rems.length) { w.writeBits(0,1); continue; }
+            w.writeBits(1,1);
+            w.writeGamma(adds.length+1);
+            w.writeGamma(rems.length+1);
+            for (const a of adds) w.writeBits(posOf(a[0],a.slice(1)),pb);
             for (const r of rems) w.writeBits(posOf(r[0],r.slice(1)),pb);
         }
         return w.finish();
     }
 
     function unpackGameRecordBytes(bytes) {
+        const r=new BitReader(bytes);
+        if (r.readBits(5)!==31) return unpackLegacyBytes(bytes);
+        const size=r.readBits(5)+3;
+        const count=r.readBits(12);
+        const swap=r.readBits(1)===1;
+        const pb=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const str=idx=>String.fromCharCode(97+idx%size)+(size-Math.floor(idx/size));
+        const moves=[size+'x'+size];
+        let tempTurn=0;
+        for (let i=0;i<count;i++) {
+            if (swap&&i===1) { moves.push('WSwap'); continue; } // swap does not change whose turn it is
+            let mv=(tempTurn===0?'B':'W')+str(r.readBits(pb));
+            if (r.readBits(1)) {
+                const nd=r.readGamma()-1, nr=r.readGamma()-1;
+                for (let k=0;k<nd;k++) mv+='+'+str(r.readBits(pb));
+                for (let k=0;k<nr;k++) mv+='-'+str(r.readBits(pb));
+            }
+            moves.push(mv);
+            tempTurn=tempTurn===0?1:0;
+        }
+        return moves.join(' ');
+    }
+
+    // Decoder for links made with the earlier layout:
+    // [5 bits size-3][12 bits moveCount], then per move pos | placedCount (9 bits, 511 = WSwap) + pos each | removalCount (9 bits) + pos each
+    function unpackLegacyBytes(bytes) {
         const r=new BitReader(bytes);
         const size=r.readBits(5)+3;
         const count=r.readBits(12);
@@ -708,7 +756,7 @@
         for (let i=0;i<count;i++) {
             const first=r.readBits(pb);
             const nd=r.readBits(9);
-            if (nd===511) { moves.push('WSwap'); continue; } // swap does not change whose turn it is
+            if (nd===511) { moves.push('WSwap'); continue; }
             let mv=(tempTurn===0?'B':'W')+str(first);
             for (let k=0;k<nd;k++) mv+='+'+str(r.readBits(pb));
             const nr=r.readBits(9);

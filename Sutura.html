@@ -846,9 +846,129 @@
         return moves.join(' ');
     }
 
+    // ── Compact binary link encoding ──
+    // Layout: [5 bits size-3][12 bits moveCount] then per move:
+    //   2-bit tag: 0=move with no listed steps, 1=move with listed steps, 2=WSwap
+    //   moves are followed by ceil(log2(size*size)) bits giving the board index (x*size+y)
+    //   (whether it places a disk or turns a disk into a tile is implied by the board, as in the text format)
+    //   tag 1 is followed by the Elias-gamma step count, then per step:
+    //     tile index (posBits), direction (2 bits: n,s,w,e), Elias-gamma rank (1 = nearest, costs 1 bit)
+    // Move colors are never stored: they follow from the same turn alternation the text-format
+    // loader uses, so the decoder reconstructs them deterministically. Automatic steps are not
+    // stored either (they are in compact notation already and are replayed on load).
+
+    class BitWriter {
+        constructor() { this.bytes=[]; this.cur=0; this.nbits=0; }
+        writeBits(value, n) {
+            for (let i=n-1;i>=0;i--) {
+                this.cur=(this.cur<<1)|((value>>i)&1); this.nbits++;
+                if (this.nbits===8) { this.bytes.push(this.cur); this.cur=0; this.nbits=0; }
+            }
+        }
+        writeGamma(n) { // n >= 1
+            const len=31-Math.clz32(n);
+            this.writeBits(0,len);
+            this.writeBits(n,len+1);
+        }
+        finish() {
+            if (this.nbits>0) { this.bytes.push(this.cur<<(8-this.nbits)); this.cur=0; this.nbits=0; }
+            return new Uint8Array(this.bytes);
+        }
+    }
+
+    class BitReader {
+        constructor(bytes) { this.bytes=bytes; this.pos=0; }
+        readBits(n) {
+            let v=0;
+            for (let i=0;i<n;i++) {
+                const byteIdx=this.pos>>3, bitIdx=7-(this.pos&7);
+                v=(v<<1)|((this.bytes[byteIdx]>>bitIdx)&1);
+                this.pos++;
+            }
+            return v;
+        }
+        readGamma() {
+            let z=0;
+            while (this.readBits(1)===0) { if (++z>24||this.pos>this.bytes.length*8) throw new Error('bad gamma'); }
+            return (1<<z)|this.readBits(z);
+        }
+    }
+
+    function bytesToBase64Url(bytes) {
+        let binary='';
+        for (let i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
+
+    function base64UrlToBinaryString(str) {
+        let b64=str.replace(/-/g,'+').replace(/_/g,'/');
+        while (b64.length%4) b64+='=';
+        return atob(b64);
+    }
+
+    const DIR_LETTERS = ['n','s','w','e'];
+
+    function packGameRecordText(text) {
+        const parts=text.trim().split(/\s+/);
+        const sm=parts[0].match(/^(\d+)x(\d+)$/);
+        const size=parseInt(sm[1]);
+        const moves=parts.slice(1);
+        const posBits=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const w=new BitWriter();
+        w.writeBits(size-3,5);
+        w.writeBits(moves.length,12);
+        for (const mv of moves) {
+            if (mv.toLowerCase()==='wswap') { w.writeBits(2,2); continue; }
+            const mm=mv.match(/^[BW]([a-z])(\d+)((?:-[a-z]\d+[nsew]\d*)*)$/);
+            if (!mm) throw new Error('bad move '+mv);
+            const y=mm[1].charCodeAt(0)-97, x=size-parseInt(mm[2]);
+            const steps=[...mm[3].matchAll(/-([a-z])(\d+)([nsew])(\d*)/g)];
+            w.writeBits(steps.length?1:0,2);
+            w.writeBits(x*size+y,posBits);
+            if (steps.length) {
+                w.writeGamma(steps.length);
+                for (const st of steps) {
+                    const sy=st[1].charCodeAt(0)-97, sx=size-parseInt(st[2]);
+                    w.writeBits(sx*size+sy,posBits);
+                    w.writeBits(DIR_LETTERS.indexOf(st[3]),2);
+                    w.writeGamma(st[4]?parseInt(st[4]):1);
+                }
+            }
+        }
+        return w.finish();
+    }
+
+    function unpackGameRecordBytes(bytes) {
+        const r=new BitReader(bytes);
+        const size=r.readBits(5)+3;
+        const moveCount=r.readBits(12);
+        const posBits=Math.max(1,Math.ceil(Math.log2(size*size)));
+        const sq=idx=>String.fromCharCode(97+idx%size)+(size-Math.floor(idx/size));
+        const moves=[size+'x'+size];
+        let tempTurn=0;
+        for (let i=0;i<moveCount;i++) {
+            const tag=r.readBits(2);
+            if (tag===2) { moves.push('WSwap'); continue; } // tempTurn unchanged, mirrors text loader
+            if (tag>2) throw new Error('bad tag');
+            let mv=(tempTurn===0?'B':'W')+sq(r.readBits(posBits));
+            if (tag===1) {
+                const n=r.readGamma();
+                for (let k=0;k<n;k++) {
+                    const tile=sq(r.readBits(posBits));
+                    const dir=DIR_LETTERS[r.readBits(2)];
+                    const rank=r.readGamma();
+                    mv+='-'+tile+dir+(rank>1?rank:'');
+                }
+            }
+            moves.push(mv);
+            tempTurn=tempTurn===0?1:0;
+        }
+        return moves.join(' ');
+    }
+
     function generateGameLink() {
-        const enc=btoa(generateGameRecordText()).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-        return window.location.origin+window.location.pathname+'#g='+enc;
+        const encoded=bytesToBase64Url(packGameRecordText(generateGameRecordText()));
+        return window.location.origin+window.location.pathname+'#g='+encoded;
     }
 
     function extractEncodedFromInput(input) {
@@ -861,9 +981,12 @@
         const encoded=extractEncodedFromInput(input);
         if (!encoded) { setMessage("Error: No game link found."); return false; }
         try {
-            let b64=encoded.replace(/-/g,'+').replace(/_/g,'/');
-            while (b64.length%4) b64+='=';
-            return processGameRecordText(atob(b64));
+            const bin=base64UrlToBinaryString(encoded);
+            // Links made before the compact format are plain base64 of the text record
+            if (/^\d{1,2}x\d{1,2}(\s|$)/.test(bin)) return processGameRecordText(bin);
+            const bytes=new Uint8Array(bin.length);
+            for (let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+            return processGameRecordText(unpackGameRecordBytes(bytes));
         } catch (e) {
             setMessage("Error: Invalid game link.");
             return false;
