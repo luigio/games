@@ -275,6 +275,7 @@
     }
 
     function loadGameState(state) {
+        cancelBot();
         board = state.board.map(r=>[...r]);
         turn = (state.turn !== undefined) ? state.turn : (currentMoveIndex%2===0 ? 0 : 1);
         lastMarks = state.lastMarks.map(m=>[...m]);
@@ -284,6 +285,7 @@
     }
 
     function resetGame(newSize) {
+        cancelBot();
         SIZE = newSize;
         board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
         turn = 0; lastMarks = []; pending = null;
@@ -573,6 +575,7 @@
     }
 
     function play(x, y) {
+        if (botThinking) return;
         if (gameOver) { setMessage("Game is over!"); return; }
         if (pending) { handlePending(x, y); return; }
 
@@ -638,7 +641,7 @@
         return turn===1 && currentMoveIndex===1 && !gameOver && !pending && (ignoreGenerating || !isGenerating);
     }
 
-    function performPieSwap(ignoreGenerating) {
+    function performPieSwap(ignoreGenerating, byBot) {
         if (!canPieSwap(ignoreGenerating)) { setMessage("Swap only available as White's first move."); return; }
         if (currentMoveIndex<gameHistory.length-1) {
             const next=gameHistory[currentMoveIndex+1];
@@ -649,7 +652,7 @@
         st.turn=1; st.lastWasPieSwap=true; st.notation='WSwap';
         gameHistory.push(st); currentMoveIndex++;
         clearMessage(); renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
-        if (!gameOver && !isGenerating) setTimeout(makeBotReply, 0);
+        if (!gameOver && !isGenerating && !byBot) setTimeout(makeBotReply, 0);
     }
 
     // ── Replay ──
@@ -717,7 +720,7 @@
         const btn = document.getElementById('bot-reply-button');
         btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
         btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
-        if (botReply) setTimeout(makeBotReply, 0);
+        if (botReply) setTimeout(makeBotReply, 0); else cancelBot();
     }
 
     // Could a tile made from the disk at (x,y) ever be used in a resolution step?
@@ -780,9 +783,665 @@
         return false;
     }
 
+    // ── Smart bot: alpha-beta search ──
+    // Self-contained (no references to page globals) so the very same source can run on the
+    // page and inside a Web Worker. Cells: -1 empty, 0/1 black/white disk, 2/3 black/white tile;
+    // a point is x*n+y. A move code m is p + N*k (N = n*n):
+    //   k = 0   plain move at p: place a disk on the empty point p, or turn the own disk on p into a tile
+    //   k >= 1  place a disk at p that creates naked diagonals, and finish the turn the k-th way listed
+    //           in the vars array generated together with the moves (a list of cell/value pairs).
+    // Different ways of finishing a turn that end on the same board count as one move.
+    function botEngineFactory() {
+        const MAXN = 19*19, INF = 99, WIN = 100000, MAXM = 2048, MAXF = 4;
+        const DX = [0,1,0,-1], DY = [1,0,-1,0];
+        const stack = new Int32Array(MAXN), seen = new Int32Array(MAXN);
+        let stamp = 0;
+        let seed = ((Math.random()*4294967296) >>> 0) || 1;
+        function rnd() { let x = seed; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; seed = x >>> 0; return seed; }
+
+        // Zobrist keys (two 32-bit words)
+        const Z1 = new Int32Array(4*MAXN), Z2 = new Int32Array(4*MAXN);
+        const ZS1 = new Int32Array(2), ZS2 = new Int32Array(2);
+        for (let i=0;i<Z1.length;i++) { Z1[i]=rnd()|0; Z2[i]=rnd()|0; }
+        for (let i=0;i<2;i++) { ZS1[i]=rnd()|0; ZS2[i]=rnd()|0; }
+
+        function makeState(n) {
+            return {n, b:new Int8Array(n*n).fill(-1), toMove:0, winner:-1, moves:0, empties:n*n, h1:0, h2:0, reach:n};
+        }
+        function copyState(d, s) {
+            d.b.set(s.b); d.toMove = s.toMove; d.winner = s.winner; d.moves = s.moves;
+            d.empties = s.empties; d.h1 = s.h1; d.h2 = s.h2; d.reach = s.reach;
+        }
+        function hashBoard(S) {
+            let h1 = 0, h2 = 0;
+            for (let p=0;p<S.n*S.n;p++) { const v = S.b[p]; if (v >= 0) { h1 ^= Z1[v*MAXN+p]; h2 ^= Z2[v*MAXN+p]; } }
+            S.h1 = h1; S.h2 = h2;
+        }
+        function setCell(S, p, v) {
+            const o = S.b[p];
+            if (o >= 0) { S.h1 ^= Z1[o*MAXN+p]; S.h2 ^= Z2[o*MAXN+p]; } else S.empties--;
+            S.b[p] = v; S.h1 ^= Z1[v*MAXN+p]; S.h2 ^= Z2[v*MAXN+p];
+        }
+
+        // ── rules ──
+        // Is there a naked diagonal of colour col in one of the (up to four) 2x2 squares touching p?
+        // (A turn always starts with no naked diagonals on the board, and a stone of colour col
+        // can only create naked diagonals of its own colour, so this is all a placement needs.)
+        function nakedAt(b, n, p, col) {
+            const x = (p/n)|0, y = p - x*n;
+            for (let r = x-1; r <= x; r++) {
+                if (r < 0 || r > n-2) continue;
+                for (let c = y-1; c <= y; c++) {
+                    if (c < 0 || c > n-2) continue;
+                    const i = r*n+c;
+                    let v = b[i];     const TL = v<0 ? -1 : v&1;
+                    v = b[i+1];       const TR = v<0 ? -1 : v&1;
+                    v = b[i+n];       const BL = v<0 ? -1 : v&1;
+                    v = b[i+n+1];     const BR = v<0 ? -1 : v&1;
+                    if (TL===col && BR===col && TR!==col && BL!==col) return true;
+                    if (TR===col && BL===col && TL!==col && BR!==col) return true;
+                }
+            }
+            return false;
+        }
+        // The two empty-able corners of every naked diagonal of colour col, appended flat to out.
+        function nakedPairs(b, n, col, out) {
+            out.length = 0;
+            for (let r=0;r<n-1;r++) for (let c=0;c<n-1;c++) {
+                const i = r*n+c;
+                let v = b[i];     const TL = v<0 ? -1 : v&1;
+                v = b[i+1];       const TR = v<0 ? -1 : v&1;
+                v = b[i+n];       const BL = v<0 ? -1 : v&1;
+                v = b[i+n+1];     const BR = v<0 ? -1 : v&1;
+                if (TL===col && BR===col && TR!==col && BL!==col) out.push(i+1, i+n);
+                if (TR===col && BL===col && TL!==col && BR!==col) out.push(i, i+n+1);
+            }
+        }
+        // Resolution steps (tile T, empty point E): E is an empty corner of a naked diagonal and
+        // the first piece met from E along a straight line (over empty points, at most `reach`
+        // away) is an own tile. Appended flat as T,E to opts.
+        function resOpts(b, n, reach, col, pairs, opts) {
+            opts.length = 0;
+            const done = new Set();
+            for (let k=0;k<pairs.length;k++) {
+                const E = pairs[k];
+                if (b[E] >= 0) continue;
+                const ex = (E/n)|0, ey = E - ex*n;
+                for (let d=0;d<4;d++) for (let s=1;s<=reach;s++) {
+                    const tx = ex+DX[d]*s, ty = ey+DY[d]*s;
+                    if (tx<0||tx>=n||ty<0||ty>=n) break;
+                    const T = tx*n+ty, v = b[T];
+                    if (v === col+2) { const key = T*MAXN+E; if (!done.has(key)) { done.add(key); opts.push(T, E); } break; }
+                    if (v >= 0) break;
+                }
+            }
+        }
+        // All distinct ways to finish a turn that placed a disk of colour col on p (already in b):
+        // lists of cell,value pairs describing the final board. Empty if the turn can't be finished.
+        function resolveFinals(S, col, p) {
+            const b = S.b, n = S.n, N = n*n, finals = [], visited = new Set(), chg = [p, col];
+            let budget = 2000;
+            (function rec() {
+                if (finals.length >= MAXF || --budget < 0) return;
+                // the board is determined by which cells were changed, so hash those
+                let h1 = 0, h2 = 0;
+                for (let i=0;i<chg.length;i+=2) { h1 ^= Z1[chg[i]]; h2 ^= Z2[chg[i]]; }
+                const k = (h1>>>0)*2097152 + (h2>>>11);
+                if (visited.has(k)) return;
+                visited.add(k);
+                const pairs = []; nakedPairs(b, n, col, pairs);
+                if (!pairs.length) { finals.push(Int32Array.from(chg)); return; }
+                const opts = []; resOpts(b, n, S.reach, col, pairs, opts);
+                for (let i=0;i<opts.length;i+=2) {
+                    const T = opts[i], E = opts[i+1];
+                    b[T] = col; b[E] = col; chg.push(T, col, E, col);
+                    rec();
+                    chg.length -= 4; b[T] = col+2; b[E] = -1;
+                    if (finals.length >= MAXF || budget < 0) return;
+                }
+            })();
+            return finals;
+        }
+        // Could a tile made from the own disk on p ever be used? (Same test as the page's tileMayBeUseful.)
+        function tileUseful(b, n, reach, p, col) {
+            const x = (p/n)|0, y = p - x*n;
+            for (let d=0;d<4;d++) for (let s=1;s<=reach;s++) {
+                const ex = x+DX[d]*s, ey = y+DY[d]*s;
+                if (ex<0||ex>=n||ey<0||ey>=n||b[ex*n+ey]>=0) break;
+                for (let sx=-1;sx<=1;sx+=2) for (let sy=-1;sy<=1;sy+=2) {
+                    const fx = ex+sx, fy = ey+sy;
+                    if (fx<0||fx>=n||fy<0||fy>=n) continue;
+                    let v = b[fx*n+fy];
+                    if (v >= 0 && (v&1) === col) continue;
+                    v = b[(ex+sx)*n+ey];
+                    if (v >= 0 && (v&1) !== col) continue;
+                    v = b[ex*n+ey+sy];
+                    if (v >= 0 && (v&1) !== col) continue;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function genMoves(S, color, out, vars) {
+            const b = S.b, n = S.n, N = n*n;
+            vars.length = 0;
+            let cnt = 0;
+            for (let p=0;p<N;p++) {
+                const v = b[p];
+                if (v < 0) {
+                    b[p] = color;
+                    if (!nakedAt(b, n, p, color)) out[cnt++] = p;
+                    else {
+                        const fin = resolveFinals(S, color, p);
+                        for (let i=0;i<fin.length;i++) { vars.push(fin[i]); out[cnt++] = p + N*vars.length; }
+                    }
+                    b[p] = -1;
+                } else if (v === color) {
+                    if (tileUseful(b, n, S.reach, p, color)) out[cnt++] = p;
+                }
+            }
+            return cnt;
+        }
+        function hasMove(S, color) { return genMoves(S, color, new Int32Array(MAXM), []) > 0; }
+
+        function connected(S, color) {
+            const b = S.b, n = S.n;
+            stamp++;
+            let sp = 0;
+            for (let k=0;k<n;k++) {
+                const p = color===0 ? k : k*n, v = b[p];
+                if (v >= 0 && (v&1) === color) { seen[p]=stamp; stack[sp++]=p; }
+            }
+            while (sp > 0) {
+                const p = stack[--sp], x = (p/n)|0, y = p - x*n;
+                if (color===0 ? x===n-1 : y===n-1) return true;
+                let q, v;
+                if (x>0)   { q=p-n; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+                if (x<n-1) { q=p+n; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+                if (y>0)   { q=p-1; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+                if (y<n-1) { q=p+1; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+            }
+            return false;
+        }
+
+        function applyMove(S, m, vars) {
+            const color = S.toMove, n = S.n, N = n*n, p = m % N, vi = (m/N)|0;
+            if (vi > 0) { const ch = vars[vi-1]; for (let i=0;i<ch.length;i+=2) setCell(S, ch[i], ch[i+1]); }
+            else if (S.b[p] < 0) setCell(S, p, color);
+            else setCell(S, p, color+2);
+            S.moves++;
+            if (connected(S, color)) { S.winner = color; return; }
+            S.toMove = 1-color;
+        }
+
+        // What the page needs to play move m: the point, whether it is a tile, and for a placement
+        // with resolution the board the turn must end on.
+        function describe(S, m, vars) {
+            const N = S.n*S.n, p = m % N, vi = (m/N)|0;
+            if (S.b[p] >= 0) return {p, tile:true, final:null};
+            if (vi === 0) return {p, tile:false, final:null};
+            const f = Array.from(S.b), ch = vars[vi-1];
+            for (let i=0;i<ch.length;i+=2) f[ch[i]] = ch[i+1];
+            return {p, tile:false, final:f};
+        }
+
+        // ── distance fields ──
+        // dist(color, side): estimated number of moves `color` still needs to join the edge `side`
+        // (0 = start edge, 1 = end edge) to the point. Own pieces cost 0, enemy pieces block, and
+        // an empty point costs what it takes to play it:
+        //   1  if the disk can be placed without leaving a naked diagonal, or the naked diagonal it
+        //      makes can be resolved by an own tile that reaches an empty corner of it;
+        //   2  otherwise (a tile has to be made first).
+        // The cost depends on the neighbour the path comes from: that neighbour will be an own
+        // piece, which already covers the two 2x2 squares shared with the point, so only the two
+        // squares on the far side are checked. Costs are 0, 1 or 2, so the search uses three
+        // rotating queues (a bucket version of Dijkstra).
+        let reachG = 19;
+        const QCAP = 16*MAXN;
+        const hz = new Uint8Array(MAXN), Qb = new Int32Array(3*QCAP), qh = new Int32Array(3), qt = new Int32Array(3);
+        const HZMASK = [12, 3, 10, 5];
+        function tileReaches(b, n, E, color) {
+            const ex = (E/n)|0, ey = E - ex*n;
+            for (let d=0;d<4;d++) for (let s=1;s<=reachG;s++) {
+                const tx = ex+DX[d]*s, ty = ey+DY[d]*s;
+                if (tx<0||tx>=n||ty<0||ty>=n) break;
+                const v = b[tx*n+ty];
+                if (v === color+2) return true;
+                if (v >= 0) break;
+            }
+            return false;
+        }
+        // Cost of playing a disk of `color` on the empty point p when arriving from the neighbour
+        // in direction k (0 up, 1 down, 2 left, 3 right; -1: arriving from nowhere, check all squares).
+        function entryCost(b, n, p, k, color) {
+            const x = (p/n)|0, y = p - x*n;
+            const rs = k===0 ? 0 : -1, re = k===1 ? -1 : 0;
+            const cs = k===2 ? 0 : -1, ce = k===3 ? -1 : 0;
+            for (let r=x+rs; r<=x+re; r++) {
+                if (r<0 || r>n-2) continue;
+                for (let c=y+cs; c<=y+ce; c++) {
+                    if (c<0 || c>n-2) continue;
+                    // p is one corner of this square; a naked diagonal through it needs an own stone on
+                    // the opposite corner and no own stone on the two others
+                    const pr = x-r, pc = y-c;
+                    let v = b[(r+1-pr)*n + (c+1-pc)];
+                    if (v < 0 || (v&1) !== color) continue;
+                    const e1 = (r+pr)*n + (c+1-pc), e2 = (r+1-pr)*n + (c+pc);
+                    v = b[e1]; if (v >= 0 && (v&1) === color) continue;
+                    v = b[e2]; if (v >= 0 && (v&1) === color) continue;
+                    if ((b[e1] < 0 && tileReaches(b, n, e1, color)) || (b[e2] < 0 && tileReaches(b, n, e2, color))) continue;
+                    return 2;
+                }
+            }
+            return 1;
+        }
+        function distField(b, n, color, side, out) {
+            const N = n*n;
+            out.fill(INF, 0, N);
+            // hz[q]: bit set for each diagonal neighbour of q that is an own stone (1 TL, 2 TR, 4 BL, 8 BR).
+            // Arriving from a given side only two of them can matter (HZMASK), and without one the cost is 1.
+            hz.fill(0, 0, N);
+            for (let p=0;p<N;p++) {
+                const v = b[p];
+                if (v < 0 || (v&1) !== color) continue;
+                const x = (p/n)|0, y = p - x*n;
+                if (x>0) { if (y>0) hz[p-n-1] |= 8; if (y<n-1) hz[p-n+1] |= 4; }
+                if (x<n-1) { if (y>0) hz[p+n-1] |= 2; if (y<n-1) hz[p+n+1] |= 1; }
+            }
+            qh[0]=0; qh[1]=0; qh[2]=0; qt[0]=0; qt[1]=0; qt[2]=0;
+            for (let k=0;k<n;k++) {
+                const p = color===0 ? (side===0 ? k : (n-1)*n+k) : (side===0 ? k*n : k*n+n-1);
+                const v = b[p];
+                if (v >= 0 && (v&1) !== color) continue;
+                const c = v >= 0 ? 0 : (hz[p] ? entryCost(b, n, p, -1, color) : 1);
+                if (c < out[p]) { out[p] = c; Qb[c*QCAP + qt[c]++] = p; }
+            }
+            let qi = 0;
+            for (let d=0;;d++) {
+                const base = qi*QCAP;
+                let h = qh[qi], t = qt[qi];
+                while (h < t) {
+                    const p = Qb[base + h++];
+                    if (out[p] !== d) continue;       // stale entry
+                    const x = (p/n)|0, y = p - x*n;
+                    for (let k=0;k<4;k++) {
+                        let q, kq;
+                        if (k===0) { if (x===0) continue; q = p-n; kq = 1; }
+                        else if (k===1) { if (x===n-1) continue; q = p+n; kq = 0; }
+                        else if (k===2) { if (y===0) continue; q = p-1; kq = 3; }
+                        else { if (y===n-1) continue; q = p+1; kq = 2; }
+                        const v = b[q];
+                        let nd;
+                        if (v >= 0) { if ((v&1) !== color) continue; nd = d; }
+                        else { if (d+1 >= out[q]) continue; nd = d + ((hz[q] & HZMASK[kq]) ? entryCost(b, n, q, kq, color) : 1); }
+                        if (nd < out[q]) {
+                            out[q] = nd;
+                            if (nd === d) Qb[base + t++] = q;
+                            else { const j = nd - ((nd/3)|0)*3; Qb[j*QCAP + qt[j]++] = q; }
+                        }
+                    }
+                }
+                qh[qi] = 0; qt[qi] = 0;
+                const q1 = qi===2 ? 0 : qi+1, q2 = q1===2 ? 0 : q1+1;
+                if (qt[q1] === 0 && qt[q2] === 0) break;
+                qi = q1;
+            }
+        }
+        // Plain 0-1 field (every empty point costs 1), cheaper than distField; used for move ordering.
+        const dq = new Int32Array(12*MAXN);
+        function distFast(b, n, color, side, out) {
+            const N = n*n;
+            out.fill(INF, 0, N);
+            let head = 6*N, tail = 6*N;
+            for (let k=0;k<n;k++) {
+                const p = color===0 ? (side===0 ? k : (n-1)*n+k) : (side===0 ? k*n : k*n+n-1);
+                const v = b[p];
+                if (v >= 0 && (v&1) !== color) continue;
+                if (v >= 0) { out[p] = 0; dq[--head] = p; }
+                else if (out[p] > 1) { out[p] = 1; dq[tail++] = p; }
+            }
+            while (head < tail) {
+                const p = dq[head++], d = out[p], x = (p/n)|0, y = p - x*n;
+                for (let k=0;k<4;k++) {
+                    let q;
+                    if (k===0) { if (x===0) continue; q = p-n; }
+                    else if (k===1) { if (x===n-1) continue; q = p+n; }
+                    else if (k===2) { if (y===0) continue; q = p-1; }
+                    else { if (y===n-1) continue; q = p+1; }
+                    const v = b[q];
+                    if (v >= 0 && (v&1) !== color) continue;
+                    const c = v >= 0 ? 0 : 1, nd = d + c;
+                    if (nd < out[q]) { out[q] = nd; if (c === 0) dq[--head] = q; else dq[tail++] = q; }
+                }
+            }
+        }
+        function edgeDist(n, color, f) {   // distance to the far edge from a field grown from the near edge
+            let best = INF;
+            for (let k=0;k<n;k++) { const p = color===0 ? (n-1)*n+k : k*n+n-1; if (f[p] < best) best = f[p]; }
+            return best;
+        }
+
+        // ── alpha-beta search ──
+        const TT_BITS = 20, TT_SIZE = 1 << TT_BITS, TT_MASK = TT_SIZE - 1;
+        const ttK1 = new Int32Array(TT_SIZE), ttK2 = new Int32Array(TT_SIZE), ttV = new Int32Array(TT_SIZE);
+        const ttD = new Int8Array(TT_SIZE), ttF = new Uint8Array(TT_SIZE), ttM = new Int16Array(TT_SIZE);
+        const fa = new Int16Array(MAXN), fb = new Int16Array(MAXN), ga = new Int16Array(MAXN), gb = new Int16Array(MAXN);
+        const MAXPLY = 64;
+
+        function createAB(cfg) {
+            const P = Object.assign({
+                // tunables
+                evalMul: 100, tempo: 30, maxDepth: 40, itFactor: 2.0,
+                ext: 6,                  // plies a threat (someone one point from winning) may extend the search
+                K1: 10, K2: 14, K3: 18   // moves tried at nodes with 1, 2, 3+ plies left (best-ordered first)
+            }, cfg || {});
+            let n = 0, N = 0, cachedN = -1, plies = null, mvs = null, scs = null, vrs = null, killers = null, hist = null;
+            let nodes = 0, deadline = 0, aborted = false, rootDepth = 0;
+
+            function orderMoves(S, cnt, out, sc, ttP, ply) {
+                const b = S.b, me = S.toMove, opp = 1-me, c2 = (n-1)/2;
+                distFast(b, n, me, 0, fa);  distFast(b, n, me, 1, fb);
+                distFast(b, n, opp, 0, ga); distFast(b, n, opp, 1, gb);
+                const dm = edgeDist(n, me, fa), dO = edgeDist(n, opp, ga);
+                const k0 = killers[ply*2], k1 = killers[ply*2+1], h = hist[me];
+                for (let i=0;i<cnt;i++) {
+                    const p = out[i] % N, v = b[p];
+                    let s;
+                    if (v < 0) {
+                        // placing: prefer points on my shortest paths and on the opponent's
+                        const tm = fa[p] + fb[p] - 1, to = ga[p] + gb[p] - 1;
+                        const x = (p/n)|0, y = p - x*n;
+                        s = -12 * Math.min(tm - dm, 5) - 10 * Math.min(to - dO, 5) - 0.4 * (Math.abs(x-c2) + Math.abs(y-c2));
+                    } else {
+                        // making a tile costs a tempo; better when the disk lies on my shortest paths
+                        const ta = fa[p] + fb[p];
+                        s = -20 - 4 * Math.min(ta - dm, 5);
+                    }
+                    s += h[p] * 0.01;
+                    if (p === k0) s += 40; else if (p === k1) s += 30;
+                    if (p === ttP) s += 1e6;
+                    sc[i] = s;
+                }
+            }
+
+            function search(ply, depth, alpha, beta) {
+                if ((++nodes & 255) === 0 && performance.now() > deadline) aborted = true;
+                if (aborted) return 0;
+                const S = plies[ply], b = S.b, me = S.toMove;
+                if (depth <= 0) {
+                    distField(b, n, me, 0, fa);   const dm = edgeDist(n, me, fa);
+                    distField(b, n, 1-me, 0, ga); const dO = edgeDist(n, 1-me, ga);
+                    // threats (someone is a single point from winning) are searched on a little further
+                    if ((dm <= 1 || dO <= 1) && ply < rootDepth + P.ext && ply < MAXPLY-2) depth = 1;
+                    else return (dO - dm) * P.evalMul + P.tempo;
+                }
+
+                const k1 = S.h1 ^ ZS1[me], k2 = S.h2 ^ ZS2[me], idx = k1 & TT_MASK;
+                let ttMove = -1;
+                if (ttK1[idx] === k1 && ttK2[idx] === k2) {
+                    ttMove = ttM[idx];
+                    if (ttD[idx] >= depth) {
+                        let v = ttV[idx];
+                        if (v > WIN-1000) v -= ply; else if (v < -WIN+1000) v += ply;
+                        const f = ttF[idx];
+                        if (f === 0) return v;
+                        if (f === 1 && v >= beta) return v;
+                        if (f === 2 && v <= alpha) return v;
+                    }
+                }
+
+                const out = mvs[ply], sc = scs[ply], vars = vrs[ply];
+                const cnt = genMoves(S, me, out, vars);
+                if (cnt === 0) return 0;
+                orderMoves(S, cnt, out, sc, ttMove, ply);
+                const child = plies[ply+1];
+                const alpha0 = alpha, K = depth === 1 ? P.K1 : depth === 2 ? P.K2 : P.K3;
+                let bestV = -2*WIN, bestM = -1;
+                for (let i=0;i<cnt && i<K;i++) {
+                    let bi = i, bs = sc[i];
+                    for (let j=i+1;j<cnt;j++) if (sc[j] > bs) { bs = sc[j]; bi = j; }
+                    if (bi !== i) { const tp = out[i]; out[i] = out[bi]; out[bi] = tp; const ts = sc[i]; sc[i] = sc[bi]; sc[bi] = ts; }
+                    const m = out[i], p = m % N;
+                    copyState(child, S); applyMove(child, m, vars);
+                    let v;
+                    if (child.winner >= 0) v = child.winner === 2 ? 0 : WIN - (ply+1);
+                    else v = -search(ply+1, depth-1, -beta, -alpha);
+                    if (aborted) return 0;
+                    if (v > bestV) {
+                        bestV = v; bestM = p;
+                        if (v > alpha) {
+                            alpha = v;
+                            if (alpha >= beta) {
+                                if (killers[ply*2] !== p) { killers[ply*2+1] = killers[ply*2]; killers[ply*2] = p; }
+                                hist[me][p] += depth*depth;
+                                break;
+                            }
+                        }
+                    }
+                }
+                let flagT = 0;
+                if (bestV <= alpha0) flagT = 2; else if (bestV >= beta) flagT = 1;
+                let sv = bestV;
+                if (sv > WIN-1000) sv += ply; else if (sv < -WIN+1000) sv -= ply;
+                if (ttD[idx] <= depth || ttK1[idx] !== k1 || ttK2[idx] !== k2) {
+                    ttK1[idx] = k1; ttK2[idx] = k2; ttV[idx] = sv; ttD[idx] = depth; ttF[idx] = flagT; ttM[idx] = bestM;
+                }
+                return bestV;
+            }
+
+            // Think about root for up to ms. Returns {move (a move code, -1 if none), vars, score, depth, nodes}
+            function think(root, ms) {
+                n = root.n; N = n*n; reachG = root.reach;
+                if (cachedN !== n) {
+                    plies = []; mvs = []; scs = []; vrs = [];
+                    for (let i=0;i<=MAXPLY;i++) { plies.push(makeState(n)); mvs.push(new Int32Array(MAXM)); scs.push(new Float64Array(MAXM)); vrs.push([]); }
+                    cachedN = n;
+                }
+                killers = new Int32Array(MAXPLY*2).fill(-1);
+                hist = [new Float64Array(N), new Float64Array(N)];
+                ttK1.fill(0); ttK2.fill(0); ttD.fill(-1);
+                const R = plies[0]; copyState(R, root); hashBoard(R);
+                const t0 = performance.now(); deadline = t0 + ms; nodes = 0; aborted = false;
+
+                const rootMoves = new Int32Array(MAXM), rootVars = [], rcnt = genMoves(R, R.toMove, rootMoves, rootVars);
+                const sc = scs[0];
+                let best = {move: -1, score: 0, depth: 0, nodes: 0, vars: rootVars};
+                if (rcnt === 0) return best;
+                orderMoves(R, rcnt, rootMoves, sc, -1, 0);
+                let b0 = 0;
+                for (let i=1;i<rcnt;i++) if (sc[i] > sc[b0]) b0 = i;
+                best.move = rootMoves[b0];            // fallback if time runs out immediately
+                if (rcnt === 1) return best;
+
+                for (let depth=1; depth<=P.maxDepth; depth++) {
+                    rootDepth = depth;
+                    const it0 = performance.now(), me = R.toMove;
+                    orderMoves(R, rcnt, rootMoves, sc, best.depth > 0 ? best.move % N : -1, 0);
+                    const idxs = Array.from({length:rcnt}, (_, i) => i).sort((a,b) => sc[b]-sc[a]);
+                    const ordered = idxs.map(i => rootMoves[i]);
+                    let alpha = -2*WIN, beta = 2*WIN, bestV = -2*WIN, bestM = -1;
+                    const child = plies[1];
+                    for (const m of ordered) {
+                        copyState(child, R); applyMove(child, m, rootVars);
+                        let v;
+                        if (child.winner >= 0) v = child.winner === 2 ? 0 : WIN - 1;
+                        else v = -search(1, depth-1, -beta, -alpha);
+                        if (aborted) break;
+                        if (v > bestV) { bestV = v; bestM = m; if (v > alpha) alpha = v; }
+                        if (v >= WIN - 1) break;
+                    }
+                    if (aborted) break;
+                    best = {move: bestM, score: bestV, depth, nodes, vars: rootVars};
+                    const lastIter = performance.now() - it0;
+                    if (bestV >= WIN-100 || bestV <= -WIN+100) break;     // decided
+                    if (performance.now() + lastIter * P.itFactor > deadline) break;
+                }
+                best.nodes = nodes; best.ms = performance.now() - t0;
+                return best;
+            }
+            return {think};
+        }
+
+        // Play the position out with the search playing both sides; returns the winner (0 black,
+        // 1 white, 2 draw or stuck). Used to judge whether an opening stone is worth swapping for.
+        function selfPlay(root, ms) {
+            const S = makeState(root.n); copyState(S, root); S.moves = 0;
+            const ab = createAB({}), cap = root.n*root.n*3;
+            while (S.winner < 0 && S.moves < cap) {
+                const r = ab.think(S, ms);
+                if (r.move < 0) { S.winner = 2; break; }
+                applyMove(S, r.move, r.vars);
+            }
+            return S.winner < 0 ? 2 : S.winner;
+        }
+
+        return {makeState, copyState, hashBoard, genMoves, hasMove, applyMove, describe, connected, createAB, selfPlay};
+    }
+
+    // ── Bot: thinking driver ──
+    // The search runs in a Web Worker so the page stays responsive; without workers it runs on
+    // the page after a short delay. Any change to the game cancels the search.
+    const BOT_THINK_MS = 5000;
+    const BOT_SWAP_MAX_SIZE = 9;      // up to this board size the bot judges the pie swap by self-play
+    let botThinking = false, botToken = 0, botWorker = null, botWorkerFailed = false, botEngine = null;
+
+    function getBotEngine() { return botEngine || (botEngine = botEngineFactory()); }
+
+    // Runs inside the worker (and on the page as a fallback): d is a request built by botCall.
+    function botHandle(E, d) {
+        const S = E.makeState(d.n);
+        S.b.set(d.b); S.toMove = d.toMove; S.empties = d.empties; S.reach = d.reach;
+        if (d.cmd === 'think') {
+            if (!E.ab) E.ab = E.createAB({});
+            const r = E.ab.think(S, d.ms);
+            if (r.move < 0) return {id:d.id, none:true};
+            const q = E.describe(S, r.move, r.vars);
+            return {id:d.id, p:q.p, tile:q.tile, final:q.final, score:r.score, depth:r.depth};
+        }
+        return {id:d.id, winner:E.selfPlay(S, d.ms)};
+    }
+
+    function killBotWorker() {
+        if (botWorker) { try { botWorker.terminate(); } catch (e) {} botWorker = null; }
+    }
+
+    function cancelBot() {
+        botToken++;
+        if (botThinking) { botThinking = false; clearMessage(); }
+        killBotWorker();
+    }
+
+    function getBotWorker() {
+        if (botWorker) return botWorker;
+        if (botWorkerFailed || typeof Worker === 'undefined') return null;
+        try {
+            const src = '(function(){const E=(' + botEngineFactory.toString() + ')();const H=' + botHandle.toString() +
+                ';onmessage=function(m){postMessage(H(E,m.data));};})();';
+            const url = URL.createObjectURL(new Blob([src], {type:'text/javascript'}));
+            return botWorker = new Worker(url);
+        } catch (e) { botWorkerFailed = true; return null; }
+    }
+
+    function botCall(msg, token, done) {
+        const req = Object.assign({id:token}, msg);
+        const local = () => setTimeout(() => { if (token === botToken) done(botHandle(getBotEngine(), req)); }, 40);
+        const w = getBotWorker();
+        if (!w) { local(); return; }
+        let settled = false;
+        const fail = () => {
+            if (settled || token !== botToken) return;
+            settled = true; clearTimeout(timer); botWorkerFailed = true; killBotWorker(); local();
+        };
+        const timer = setTimeout(fail, msg.ms * 4 + 8000);
+        w.onmessage = e => { if (e.data.id !== token || settled) return; settled = true; clearTimeout(timer); done(e.data); };
+        w.onerror = fail;
+        w.postMessage(req);
+    }
+
+    // The engine's picture of the current game.
+    function botState() {
+        const n = SIZE, E = getBotEngine(), S = E.makeState(n);
+        S.empties = 0;
+        for (let x=0;x<n;x++) for (let y=0;y<n;y++) {
+            const v = board[x][y];
+            S.b[x*n+y] = v===null ? -1 : v;
+            if (v===null) S.empties++;
+        }
+        S.toMove = turn;
+        S.reach = reach();
+        return S;
+    }
+
+    // Play the engine's chosen move through the game's own turn logic, so forced steps are
+    // marked automatic and the notation comes out exactly as if a person had played it.
+    function botPlayMove(r) {
+        const color = turn, x = Math.floor(r.p/SIZE), y = r.p % SIZE;
+        const snapshot = board.map(row=>[...row]);
+        try {
+            if (r.tile) {
+                if (board[x][y] !== color) throw new Error('no disk');
+                board[x][y] = color+2;
+                finalizeTurn('tile', x, y, [], true);
+                return;
+            }
+            if (board[x][y] !== null) throw new Error('occupied');
+            board[x][y] = color;
+            const steps = [];
+            if (nakedList(board).length) {
+                const target = r.final ? r.final.map(v=>v<0?'.':v).join('') : null;
+                let guard = 0;
+                while (nakedList(board).length) {
+                    if (++guard > SIZE*SIZE) throw new Error('no end');
+                    const {o, opts} = nextForcedStep(color);
+                    if (!opts.length) throw new Error('stuck');
+                    let pick = o;
+                    if (!pick) {
+                        // a real choice: take a step that can still end on the board the search wanted
+                        if (target) for (const q of opts) {
+                            applyOpt(board, q, color);
+                            const fin = completionFinals(color, null, 50000);
+                            undoOpt(board, q, color);
+                            if (fin && fin.has(target)) { pick = q; break; }
+                        }
+                        if (!pick) pick = opts[Math.floor(Math.random()*opts.length)];
+                    }
+                    steps.push(Object.assign(rankedStep(board, color, pick), {auto:!!o}));
+                    applyOpt(board, pick, color);
+                }
+            }
+            finalizeTurn('place', x, y, steps, true);
+        } catch (e) {
+            board = snapshot; lastMarks = []; pending = null;
+            playRandomMove();
+        }
+    }
+
+    function startBotSearch() {
+        const S = botState(), E = getBotEngine();
+        if (!E.hasMove(S, S.toMove)) return;
+        const token = ++botToken;
+        botThinking = true; setMessage('Thinking…');
+        const send = (cmd, ms, cb) => botCall({cmd, ms, n:S.n, b:S.b, toMove:S.toMove, empties:S.empties, reach:S.reach}, token, cb);
+        const think = () => send('think', BOT_THINK_MS, r => {
+            if (token !== botToken) return;
+            botThinking = false; clearMessage();
+            if (r.none) return;
+            botPlayMove(r);
+        });
+        // As White on the first reply: swap if the bot, playing both sides, would win with Black.
+        if (currentMoveIndex === 1 && turn === 1 && SIZE <= BOT_SWAP_MAX_SIZE) {
+            send('swap', 60, r => {
+                if (token !== botToken) return;
+                if (r.winner === 0) { botThinking = false; clearMessage(); performPieSwap(false, true); }
+                else think();
+            });
+        } else think();
+    }
+
     function makeBotReply() {
-        if (!botReply || gameOver || isGenerating || pending) return;
-        playRandomMove();
+        if (!botReply || gameOver || isGenerating || pending || botThinking) return;
+        startBotSearch();
     }
 
     const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
@@ -823,6 +1482,7 @@
     function generateRandomGame() {
         if (isGenerating) { stopGeneration(); return; }
         if (pending) cancelPending();
+        cancelBot();
         if (gameOver) resetGame(SIZE);
         isGenerating=true;
         const r=document.getElementById('random-button');
