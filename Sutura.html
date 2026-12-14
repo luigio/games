@@ -48,7 +48,7 @@
         <div class="controls-right">
             <div id="last-move-display" style="display:flex;align-items:center;gap:0.5em;">
                 <span id="last-move-text"></span>
-                <button id="copy-move" title="Copy last move" style="display:none;">
+                <button id="copy-move" title="Copy last move (C)" style="display:none;">
                     <svg class="copy-icon" viewBox="0 0 24 24"><path fill="black" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1z"/></svg>
                 </button>
             </div>
@@ -67,21 +67,21 @@
             <button class="sq" onmousedown="replayBack()" title="Previous move" data-tooltip="Previous move"><</button>
             <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
             <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
-            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game" data-tooltip="Generate random game" data-tooltip-alt="Stop generation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
-            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply" data-tooltip="Bot reply is OFF" data-tooltip-alt="Bot reply is ON"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
+            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game (R)" data-tooltip="Generate random game (R)" data-tooltip-alt="Stop generation (R)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply (B)" data-tooltip="Bot reply is OFF (B)" data-tooltip-alt="Bot reply is ON (B)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
             <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
                 <option value="" disabled selected hidden>Save</option>
-                <option value="file">To file</option>
-                <option value="clipboard">To clipboard</option>
-                <option value="link">To link</option>
+                <option value="file">To file (S)</option>
+                <option value="clipboard">To clipboard (X)</option>
+                <option value="link">To link (W)</option>
             </select>
             <select id="load-options" onchange="handleLoad()" data-tooltip="Load game">
                 <option value="" disabled selected hidden>Load</option>
-                <option value="file">From file</option>
-                <option value="clipboard">From clipboard</option>
-                <option value="link">From link</option>
+                <option value="file">From file (A)</option>
+                <option value="clipboard">From clipboard (Z)</option>
+                <option value="link">From link (Q)</option>
             </select>
-            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size">
+            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size (I, O)">
                 <option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
                 <option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option>
                 <option value="9">9×9</option><option value="10">10×10</option><option value="11">11×11</option>
@@ -719,7 +719,7 @@
         botReply = !botReply;
         const btn = document.getElementById('bot-reply-button');
         btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
-        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
+        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON (B)' : 'Bot reply is OFF (B)';
         if (botReply) setTimeout(makeBotReply, 0); else cancelBot();
     }
 
@@ -788,11 +788,13 @@
     // page and inside a Web Worker. Cells: -1 empty, 0/1 black/white disk, 2/3 black/white tile;
     // a point is x*n+y. A move code m is p + N*k (N = n*n):
     //   k = 0   plain move at p: place a disk on the empty point p, or turn the own disk on p into a tile
+    //   k = PEND (1000)  place a disk at p that creates naked diagonals, not yet resolved (lazy generation:
+    //           the search resolves it into k>=1 moves only if it actually tries it)
     //   k >= 1  place a disk at p that creates naked diagonals, and finish the turn the k-th way listed
     //           in the vars array generated together with the moves (a list of cell/value pairs).
     // Different ways of finishing a turn that end on the same board count as one move.
     function botEngineFactory() {
-        const MAXN = 19*19, INF = 99, WIN = 100000, MAXM = 2048, MAXF = 4;
+        const MAXN = 19*19, INF = 99, WIN = 100000, MAXM = 2048, MAXF = 4, PEND = 1000;
         const DX = [0,1,0,-1], DY = [1,0,-1,0];
         const stack = new Int32Array(MAXN), seen = new Int32Array(MAXN);
         let stamp = 0;
@@ -806,16 +808,22 @@
         for (let i=0;i<2;i++) { ZS1[i]=rnd()|0; ZS2[i]=rnd()|0; }
 
         function makeState(n) {
-            return {n, b:new Int8Array(n*n).fill(-1), toMove:0, winner:-1, moves:0, empties:n*n, h1:0, h2:0, reach:n};
+            return {n, b:new Int8Array(n*n).fill(-1), toMove:0, winner:-1, moves:0, empties:n*n, h1:0, h2:0, reach:n, t0:0, t1:0};
         }
         function copyState(d, s) {
             d.b.set(s.b); d.toMove = s.toMove; d.winner = s.winner; d.moves = s.moves;
-            d.empties = s.empties; d.h1 = s.h1; d.h2 = s.h2; d.reach = s.reach;
+            d.empties = s.empties; d.h1 = s.h1; d.h2 = s.h2; d.reach = s.reach; d.t0 = s.t0; d.t1 = s.t1;
         }
         function hashBoard(S) {
             let h1 = 0, h2 = 0;
             for (let p=0;p<S.n*S.n;p++) { const v = S.b[p]; if (v >= 0) { h1 ^= Z1[v*MAXN+p]; h2 ^= Z2[v*MAXN+p]; } }
             S.h1 = h1; S.h2 = h2;
+        }
+        // Count each side's tiles (used by the evaluation; applyMove keeps the counts up to date).
+        function countTiles(S) {
+            let a = 0, c = 0;
+            for (let p=0;p<S.n*S.n;p++) { const v = S.b[p]; if (v === 2) a++; else if (v === 3) c++; }
+            S.t0 = a; S.t1 = c;
         }
         function setCell(S, p, v) {
             const o = S.b[p];
@@ -923,7 +931,7 @@
             return false;
         }
 
-        function genMoves(S, color, out, vars) {
+        function genMoves(S, color, out, vars, lazy) {
             const b = S.b, n = S.n, N = n*n;
             vars.length = 0;
             let cnt = 0;
@@ -932,6 +940,7 @@
                 if (v < 0) {
                     b[p] = color;
                     if (!nakedAt(b, n, p, color)) out[cnt++] = p;
+                    else if (lazy) out[cnt++] = p + N*PEND;
                     else {
                         const fin = resolveFinals(S, color, p);
                         for (let i=0;i<fin.length;i++) { vars.push(fin[i]); out[cnt++] = p + N*vars.length; }
@@ -965,13 +974,46 @@
             return false;
         }
 
+        // Does the group of `color` pieces containing `start` touch both edges?
+        function reaches(S, color, start) {
+            const b = S.b, n = S.n;
+            stamp++;
+            let sp = 0, a = false, z = false;
+            seen[start] = stamp; stack[sp++] = start;
+            while (sp > 0) {
+                const p = stack[--sp], x = (p/n)|0, y = p - x*n;
+                if (color === 0) { if (x === 0) a = true; if (x === n-1) z = true; }
+                else { if (y === 0) a = true; if (y === n-1) z = true; }
+                if (a && z) return true;
+                let q, v;
+                if (x>0)   { q=p-n; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+                if (x<n-1) { q=p+n; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+                if (y>0)   { q=p-1; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+                if (y<n-1) { q=p+1; v=b[q]; if (v>=0 && (v&1)===color && seen[q]!==stamp) { seen[q]=stamp; stack[sp++]=q; } }
+            }
+            return false;
+        }
+
         function applyMove(S, m, vars) {
             const color = S.toMove, n = S.n, N = n*n, p = m % N, vi = (m/N)|0;
-            if (vi > 0) { const ch = vars[vi-1]; for (let i=0;i<ch.length;i+=2) setCell(S, ch[i], ch[i+1]); }
+            if (vi > 0) {
+                const ch = vars[vi-1];
+                for (let i=0;i<ch.length;i+=2) {
+                    if (S.b[ch[i]] >= 2) { if (color === 0) S.t0--; else S.t1--; }     // a tile used up
+                    setCell(S, ch[i], ch[i+1]);
+                }
+            }
             else if (S.b[p] < 0) setCell(S, p, color);
-            else setCell(S, p, color+2);
+            else { setCell(S, p, color+2); if (color === 0) S.t0++; else S.t1++; }
             S.moves++;
-            if (connected(S, color)) { S.winner = color; return; }
+            // only the new disks can complete a connection (a new tile changes nothing)
+            let won = false;
+            if (vi > 0) {
+                const ch = vars[vi-1];
+                won = reaches(S, color, p);
+                for (let i=4;i<ch.length && !won;i+=4) won = reaches(S, color, ch[i]);
+            } else if (S.b[p] === color) won = reaches(S, color, p);
+            if (won) { S.winner = color; return; }
             S.toMove = 1-color;
         }
 
@@ -999,8 +1041,25 @@
         // rotating queues (a bucket version of Dijkstra).
         let reachG = 19;
         const QCAP = 16*MAXN;
-        const hz = new Uint8Array(MAXN), Qb = new Int32Array(3*QCAP), qh = new Int32Array(3), qt = new Int32Array(3);
-        const HZMASK = [12, 3, 10, 5];
+        const Qb = new Int32Array(3*QCAP), qh = new Int32Array(3), qt = new Int32Array(3);
+        // Does q=(qx,qy) have an own stone on one of the two diagonals that matter when the path
+        // arrives from side kq (0 up, 1 down, 2 left, 3 right)? Without one the cost is 1.
+        function hazardAt(b, n, qx, qy, kq, color) {
+            let v;
+            if (kq < 2) {
+                const r = kq === 0 ? qx+1 : qx-1;
+                if (r < 0 || r >= n) return false;
+                const base = r*n;
+                if (qy > 0)   { v = b[base+qy-1]; if (v >= 0 && (v&1) === color) return true; }
+                if (qy < n-1) { v = b[base+qy+1]; if (v >= 0 && (v&1) === color) return true; }
+            } else {
+                const c = kq === 2 ? qy+1 : qy-1;
+                if (c < 0 || c >= n) return false;
+                if (qx > 0)   { v = b[(qx-1)*n+c]; if (v >= 0 && (v&1) === color) return true; }
+                if (qx < n-1) { v = b[(qx+1)*n+c]; if (v >= 0 && (v&1) === color) return true; }
+            }
+            return false;
+        }
         function tileReaches(b, n, E, color) {
             const ex = (E/n)|0, ey = E - ex*n;
             for (let d=0;d<4;d++) for (let s=1;s<=reachG;s++) {
@@ -1036,25 +1095,16 @@
             }
             return 1;
         }
-        function distField(b, n, color, side, out) {
+        // With early set, stops as soon as the far edge is reached and returns that distance.
+        function distField(b, n, color, side, out, early) {
             const N = n*n;
             out.fill(INF, 0, N);
-            // hz[q]: bit set for each diagonal neighbour of q that is an own stone (1 TL, 2 TR, 4 BL, 8 BR).
-            // Arriving from a given side only two of them can matter (HZMASK), and without one the cost is 1.
-            hz.fill(0, 0, N);
-            for (let p=0;p<N;p++) {
-                const v = b[p];
-                if (v < 0 || (v&1) !== color) continue;
-                const x = (p/n)|0, y = p - x*n;
-                if (x>0) { if (y>0) hz[p-n-1] |= 8; if (y<n-1) hz[p-n+1] |= 4; }
-                if (x<n-1) { if (y>0) hz[p+n-1] |= 2; if (y<n-1) hz[p+n+1] |= 1; }
-            }
             qh[0]=0; qh[1]=0; qh[2]=0; qt[0]=0; qt[1]=0; qt[2]=0;
             for (let k=0;k<n;k++) {
                 const p = color===0 ? (side===0 ? k : (n-1)*n+k) : (side===0 ? k*n : k*n+n-1);
                 const v = b[p];
                 if (v >= 0 && (v&1) !== color) continue;
-                const c = v >= 0 ? 0 : (hz[p] ? entryCost(b, n, p, -1, color) : 1);
+                const c = v >= 0 ? 0 : entryCost(b, n, p, -1, color);
                 if (c < out[p]) { out[p] = c; Qb[c*QCAP + qt[c]++] = p; }
             }
             let qi = 0;
@@ -1065,16 +1115,17 @@
                     const p = Qb[base + h++];
                     if (out[p] !== d) continue;       // stale entry
                     const x = (p/n)|0, y = p - x*n;
+                    if (early && (color===0 ? x===n-1 : y===n-1)) return d;
                     for (let k=0;k<4;k++) {
-                        let q, kq;
-                        if (k===0) { if (x===0) continue; q = p-n; kq = 1; }
-                        else if (k===1) { if (x===n-1) continue; q = p+n; kq = 0; }
-                        else if (k===2) { if (y===0) continue; q = p-1; kq = 3; }
-                        else { if (y===n-1) continue; q = p+1; kq = 2; }
+                        let q, kq, qx = x, qy = y;
+                        if (k===0) { if (x===0) continue; q = p-n; kq = 1; qx = x-1; }
+                        else if (k===1) { if (x===n-1) continue; q = p+n; kq = 0; qx = x+1; }
+                        else if (k===2) { if (y===0) continue; q = p-1; kq = 3; qy = y-1; }
+                        else { if (y===n-1) continue; q = p+1; kq = 2; qy = y+1; }
                         const v = b[q];
                         let nd;
                         if (v >= 0) { if ((v&1) !== color) continue; nd = d; }
-                        else { if (d+1 >= out[q]) continue; nd = d + ((hz[q] & HZMASK[kq]) ? entryCost(b, n, q, kq, color) : 1); }
+                        else { if (d+1 >= out[q]) continue; nd = d + (hazardAt(b, n, qx, qy, kq, color) ? entryCost(b, n, q, kq, color) : 1); }
                         if (nd < out[q]) {
                             out[q] = nd;
                             if (nd === d) Qb[base + t++] = q;
@@ -1087,6 +1138,7 @@
                 if (qt[q1] === 0 && qt[q2] === 0) break;
                 qi = q1;
             }
+            return INF;
         }
         // Plain 0-1 field (every empty point costs 1), cheaper than distField; used for move ordering.
         const dq = new Int32Array(12*MAXN);
@@ -1133,9 +1185,15 @@
             const P = Object.assign({
                 // tunables
                 evalMul: 100, tempo: 30, maxDepth: 40, itFactor: 2.0,
+                tileW: 0, tileCap: 1,    // evaluation bonus per tile in reserve (up to tileCap per side)
                 ext: 6,                  // plies a threat (someone one point from winning) may extend the search
-                K1: 10, K2: 14, K3: 18   // moves tried at nodes with 1, 2, 3+ plies left (best-ordered first)
+                K1: 4, K2: 6, K3: 8,    // moves tried at nodes with 1, 2, 3+ plies left (best-ordered first)
+                rand: 1,                 // break ties between equally ordered root moves at random (0: always the first)
+                seed: 0                  // seed for that choice; 0 picks a fresh random one
             }, cfg || {});
+            // small seeded generator (xorshift32), separate from the one that makes the hash keys
+            let rs = (P.seed ? P.seed : Math.random()*4294967296) >>> 0 || 1;
+            function rand01() { let x = rs; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; rs = x >>> 0; return rs / 4294967296; }
             let n = 0, N = 0, cachedN = -1, plies = null, mvs = null, scs = null, vrs = null, killers = null, hist = null;
             let nodes = 0, deadline = 0, aborted = false, rootDepth = 0;
 
@@ -1158,7 +1216,7 @@
                         const ta = fa[p] + fb[p];
                         s = -20 - 4 * Math.min(ta - dm, 5);
                     }
-                    s += h[p] * 0.01;
+                    if (ply > 0 || !P.rand) s += h[p] * 0.01;     // (at the root, history would break ties systematically)
                     if (p === k0) s += 40; else if (p === k1) s += 30;
                     if (p === ttP) s += 1e6;
                     sc[i] = s;
@@ -1170,11 +1228,18 @@
                 if (aborted) return 0;
                 const S = plies[ply], b = S.b, me = S.toMove;
                 if (depth <= 0) {
-                    distField(b, n, me, 0, fa);   const dm = edgeDist(n, me, fa);
-                    distField(b, n, 1-me, 0, ga); const dO = edgeDist(n, 1-me, ga);
+                    const dm = distField(b, n, me, 0, fa, true);
+                    const dO = distField(b, n, 1-me, 0, ga, true);
                     // threats (someone is a single point from winning) are searched on a little further
                     if ((dm <= 1 || dO <= 1) && ply < rootDepth + P.ext && ply < MAXPLY-2) depth = 1;
-                    else return (dO - dm) * P.evalMul + P.tempo;
+                    else {
+                        let sc = (dO - dm) * P.evalMul + P.tempo;
+                        if (P.tileW) {
+                            const tm = Math.min(me === 0 ? S.t0 : S.t1, P.tileCap), to = Math.min(me === 0 ? S.t1 : S.t0, P.tileCap);
+                            sc += P.tileW * (tm - to);
+                        }
+                        return sc;
+                    }
                 }
 
                 const k1 = S.h1 ^ ZS1[me], k2 = S.h2 ^ ZS2[me], idx = k1 & TT_MASK;
@@ -1192,34 +1257,46 @@
                 }
 
                 const out = mvs[ply], sc = scs[ply], vars = vrs[ply];
-                const cnt = genMoves(S, me, out, vars);
+                const cnt = genMoves(S, me, out, vars, true);
                 if (cnt === 0) return 0;
                 orderMoves(S, cnt, out, sc, ttMove, ply);
                 const child = plies[ply+1];
                 const alpha0 = alpha, K = depth === 1 ? P.K1 : depth === 2 ? P.K2 : P.K3;
-                let bestV = -2*WIN, bestM = -1;
-                for (let i=0;i<cnt && i<K;i++) {
+                let bestV = -2*WIN, bestM = -1, tried = 0, cut = false;
+                for (let i=0;i<cnt && tried<K && !cut;i++) {
                     let bi = i, bs = sc[i];
                     for (let j=i+1;j<cnt;j++) if (sc[j] > bs) { bs = sc[j]; bi = j; }
                     if (bi !== i) { const tp = out[i]; out[i] = out[bi]; out[bi] = tp; const ts = sc[i]; sc[i] = sc[bi]; sc[bi] = ts; }
-                    const m = out[i], p = m % N;
-                    copyState(child, S); applyMove(child, m, vars);
-                    let v;
-                    if (child.winner >= 0) v = child.winner === 2 ? 0 : WIN - (ply+1);
-                    else v = -search(ply+1, depth-1, -beta, -alpha);
-                    if (aborted) return 0;
-                    if (v > bestV) {
-                        bestV = v; bestM = p;
-                        if (v > alpha) {
-                            alpha = v;
-                            if (alpha >= beta) {
-                                if (killers[ply*2] !== p) { killers[ply*2+1] = killers[ply*2]; killers[ply*2] = p; }
-                                hist[me][p] += depth*depth;
-                                break;
+                    const m0 = out[i], p = m0 % N;
+                    // a placement that needs resolving is resolved now, and each way of finishing it is tried
+                    let fin = null, reps = 1;
+                    if (((m0/N)|0) === PEND) {
+                        S.b[p] = me; fin = resolveFinals(S, me, p); S.b[p] = -1;
+                        reps = fin.length;
+                    }
+                    for (let r=0;r<reps && tried<K;r++) {
+                        let m = m0;
+                        if (fin) { vars.push(fin[r]); m = p + N*vars.length; }
+                        tried++;
+                        copyState(child, S); applyMove(child, m, vars);
+                        let v;
+                        if (child.winner >= 0) v = child.winner === 2 ? 0 : WIN - (ply+1);
+                        else v = -search(ply+1, depth-1, -beta, -alpha);
+                        if (aborted) return 0;
+                        if (v > bestV) {
+                            bestV = v; bestM = p;
+                            if (v > alpha) {
+                                alpha = v;
+                                if (alpha >= beta) {
+                                    if (killers[ply*2] !== p) { killers[ply*2+1] = killers[ply*2]; killers[ply*2] = p; }
+                                    hist[me][p] += depth*depth;
+                                    cut = true; break;
+                                }
                             }
                         }
                     }
                 }
+                if (tried === 0) return 0;      // every candidate turned out to be unplayable
                 let flagT = 0;
                 if (bestV <= alpha0) flagT = 2; else if (bestV >= beta) flagT = 1;
                 let sv = bestV;
@@ -1248,7 +1325,13 @@
                 const sc = scs[0];
                 let best = {move: -1, score: 0, depth: 0, nodes: 0, vars: rootVars};
                 if (rcnt === 0) return best;
+                // A tiny random number per root move, fixed for this search and far smaller than any real
+                // difference in ordering score: it only decides between moves whose scores are exactly equal
+                // (mirror images, say), and keeps doing so identically at every depth.
+                const jit = new Float64Array(rcnt);
+                if (P.rand) for (let i=0;i<rcnt;i++) jit[i] = rand01() * 0.001;
                 orderMoves(R, rcnt, rootMoves, sc, -1, 0);
+                for (let i=0;i<rcnt;i++) sc[i] += jit[i];
                 let b0 = 0;
                 for (let i=1;i<rcnt;i++) if (sc[i] > sc[b0]) b0 = i;
                 best.move = rootMoves[b0];            // fallback if time runs out immediately
@@ -1258,6 +1341,7 @@
                     rootDepth = depth;
                     const it0 = performance.now(), me = R.toMove;
                     orderMoves(R, rcnt, rootMoves, sc, best.depth > 0 ? best.move % N : -1, 0);
+                    for (let i=0;i<rcnt;i++) sc[i] += jit[i];
                     const idxs = Array.from({length:rcnt}, (_, i) => i).sort((a,b) => sc[b]-sc[a]);
                     const ordered = idxs.map(i => rootMoves[i]);
                     let alpha = -2*WIN, beta = 2*WIN, bestV = -2*WIN, bestM = -1;
@@ -1296,7 +1380,7 @@
             return S.winner < 0 ? 2 : S.winner;
         }
 
-        return {makeState, copyState, hashBoard, genMoves, hasMove, applyMove, describe, connected, createAB, selfPlay};
+        return {makeState, copyState, hashBoard, countTiles, genMoves, hasMove, applyMove, describe, connected, createAB, selfPlay};
     }
 
     // ── Bot: thinking driver ──
@@ -1311,7 +1395,7 @@
     // Runs inside the worker (and on the page as a fallback): d is a request built by botCall.
     function botHandle(E, d) {
         const S = E.makeState(d.n);
-        S.b.set(d.b); S.toMove = d.toMove; S.empties = d.empties; S.reach = d.reach;
+        S.b.set(d.b); S.toMove = d.toMove; S.empties = d.empties; S.reach = d.reach; E.countTiles(S);
         if (d.cmd === 'think') {
             if (!E.ab) E.ab = E.createAB({});
             const r = E.ab.think(S, d.ms);
@@ -1474,7 +1558,7 @@
             clearInterval(generationInterval); generationInterval=null; isGenerating=false;
             const r=document.getElementById('random-button');
             r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
-            r.title=r.dataset.tooltip='Generate random game';
+            r.title=r.dataset.tooltip='Generate random game (R)';
             updateReplayButtons(); renderBoard();
         }
     }
@@ -1487,7 +1571,7 @@
         isGenerating=true;
         const r=document.getElementById('random-button');
         r.innerHTML=STOP_SVG;
-        r.title=r.dataset.tooltip='Stop generation';
+        r.title=r.dataset.tooltip='Stop generation (R)';
         r.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
 
         generationInterval=setInterval(()=>{
@@ -1837,7 +1921,7 @@
 
     window.addEventListener('keydown',e=>{
         const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
-        const keys=['r','b','i','o','a','s','x','z','c','arrowup','arrowdown','arrowleft','arrowright'];
+        const keys=['r','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
         if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
         else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
         else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
@@ -1852,6 +1936,8 @@
             case 's': {const s=document.getElementById('save-options');if(s){s.value='file';s.dispatchEvent(new Event('change'));}} break;
             case 'z': {const l=document.getElementById('load-options');if(l){l.value='clipboard';l.dispatchEvent(new Event('change'));}} break;
             case 'x': {const s=document.getElementById('save-options');if(s){s.value='clipboard';s.dispatchEvent(new Event('change'));}} break;
+            case 'w': {const s=document.getElementById('save-options');if(s){s.value='link';s.dispatchEvent(new Event('change'));}} break;
+            case 'q': {const l=document.getElementById('load-options');if(l){l.value='link';l.dispatchEvent(new Event('change'));}} break;
             case 'c': copyLastMove(); break;
         }
         if (ae.tagName!=='SELECT'&&!inp) {
