@@ -2215,6 +2215,18 @@ function botEngineFactory() {
         }
     }
 
+    // ── Mouse cool-off ──
+    // Any mouse press (board points, buttons, selects) within 100 ms of the previous accepted press
+    // is ignored, so an accidental quick second click can't trigger a second action (a swap right
+    // after a placement, a cancel, a tile pick...). Set CLICK_COOLOFF_MS to 0 to switch it off.
+    const CLICK_COOLOFF_MS = 100;
+    let lastMouseDown = -Infinity;
+    window.addEventListener('mousedown', e => {
+        const now = performance.now();
+        if (now - lastMouseDown < CLICK_COOLOFF_MS) { e.stopPropagation(); e.preventDefault(); return; }
+        lastMouseDown = now;
+    }, true);   // capture phase: runs before any onmousedown handler on the target
+
     // ── Init ──
     resetGame(SIZE); updateButtonTooltips(); adjustHeaderLayout(); fixSquareButtons(); fixSaveLoadWidths();
     tryLoadFromUrlHash();
