@@ -2193,7 +2193,7 @@ function botEngineFactory() {
             const tooltip=el.dataset.tooltip;
             if (!tooltip) return;
             const squareButton = el.classList.contains('sq');
-            if (squareButton||!wide) el.setAttribute('title',tooltip);
+            if (squareButton||el.id==='board-size'||!wide) el.setAttribute('title',tooltip);
             else el.removeAttribute('title');
         });
     }
