@@ -67,6 +67,7 @@
             <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
             <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
             <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game (R)" data-tooltip="Generate random game (R)" data-tooltip-alt="Stop generation (R)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-game-button" onmousedown="generateBotGame()" title="Generate bot game (T)" data-tooltip="Generate bot game (T)" data-tooltip-alt="Stop generation (T)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg></button>
             <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply (B)" data-tooltip="Bot reply is OFF (B)" data-tooltip-alt="Bot reply is ON (B)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
             <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
                 <option value="" disabled selected hidden>Save</option>
@@ -811,7 +812,7 @@ DQALCyALCwsPAQBBgAgLCGVoQQUBAAAA
     let lastMoveX = null, lastMoveY = null;
     let gameHistory = [];
     let currentMoveIndex = -1;
-    let isGenerating = false, generationInterval = null;
+    let isGenerating = false, generationInterval = null, generationKind = 'random';   // 'random' | 'bot'
     let botReply = false;
     let gameOver = false, blackWins = false, whiteWins = false;
 
@@ -1158,11 +1159,13 @@ DQALCyALCwsPAQBBgAgLCGVoQQUBAAAA
     // ── Replay ──
 
     function replayStart() {
+        if (isGenerating) return;
         currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
         updateReplayButtons(); updateLastMoveDisplay();
     }
 
     function replayBack() {
+        if (isGenerating) return;
         if (currentMoveIndex>0) {
             currentMoveIndex--;
             loadGameState(gameHistory[currentMoveIndex]); clearMessage();
@@ -1171,6 +1174,7 @@ DQALCyALCwsPAQBBgAgLCGVoQQUBAAAA
     }
 
     function replayForward() {
+        if (isGenerating) return;
         if (currentMoveIndex < gameHistory.length-1) {
             currentMoveIndex++;
             loadGameState(gameHistory[currentMoveIndex]); clearMessage();
@@ -1181,6 +1185,7 @@ DQALCyALCwsPAQBBgAgLCGVoQQUBAAAA
     }
 
     function replayEnd() {
+        if (isGenerating) return;
         currentMoveIndex=gameHistory.length-1;
         loadGameState(gameHistory[currentMoveIndex]); clearMessage(); updateReplayButtons();
     }
@@ -1190,12 +1195,12 @@ DQALCyALCwsPAQBBgAgLCGVoQQUBAAAA
         const b=document.querySelector('button[onmousedown="replayBack()"]');
         const f=document.querySelector('button[onmousedown="replayForward()"]');
         const e=document.querySelector('button[onmousedown="replayEnd()"]');
-        const r=document.getElementById('random-button');
-        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=t.disabled=false; }
         else {
             s.disabled=b.disabled=(currentMoveIndex===0);
             f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
-            r.disabled=false;
+            r.disabled=t.disabled=false;
         }
     }
 
@@ -1827,7 +1832,7 @@ function botEngineFactory() {
             if (token !== botToken) return;
             botThinking = false; clearMessage();
             if (r.engine && !botEngineLogged) { botEngineLogged = true; console.info('Akimbo bot engine:', r.engine); }
-            if (r.none) { botEngineWarn(r); return; }
+            if (r.none) { botEngineWarn(r); if (isGenerating && generationKind==='bot') stopGeneration(); return; }
             botPlayMove(r.p);
             botEngineWarn(r);
         });
@@ -1835,7 +1840,7 @@ function botEngineFactory() {
         if (currentMoveIndex === 1 && turn === 1 && SIZE <= BOT_SWAP_MAX_SIZE) {
             send('swap', 60, r => {
                 if (token !== botToken) return;
-                if (r.winner === 0) { botThinking = false; clearMessage(); performPieSwap(true); botEngineWarn(r); }
+                if (r.winner === 0) { botThinking = false; clearMessage(); performPieSwap(isGenerating, true); botEngineWarn(r); }
                 else think();
             });
         } else think();
@@ -1847,6 +1852,8 @@ function botEngineFactory() {
     }
 
     const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    // Bot game button: popcorn (sit back and watch the bot play itself).
+    const BOTGAME_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg>`;
     const STOP_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`;
 
     function fixSquareButtons() {
@@ -1874,9 +1881,12 @@ function botEngineFactory() {
     function stopGeneration() {
         if (generationInterval) {
             clearInterval(generationInterval); generationInterval=null; isGenerating=false;
-            const r=document.getElementById('random-button');
+            if (generationKind==='bot') cancelBot();
+            const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
             r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
             r.title=r.dataset.tooltip='Generate random game (R)';
+            t.innerHTML=BOTGAME_SVG; t.setAttribute('onmousedown','generateBotGame()');
+            t.title=t.dataset.tooltip='Generate bot game (T)';
             updateReplayButtons(); renderBoard();
         }
     }
@@ -1885,7 +1895,7 @@ function botEngineFactory() {
         if (isGenerating) { stopGeneration(); return; }
         cancelBot();
         if (gameOver) resetGame(SIZE);
-        isGenerating=true;
+        isGenerating=true; generationKind='random';
         const r=document.getElementById('random-button');
         r.innerHTML=STOP_SVG;
         r.title=r.dataset.tooltip='Stop generation (R)';
@@ -1893,7 +1903,7 @@ function botEngineFactory() {
 
         generationInterval=setInterval(()=>{
             if (gameOver) { stopGeneration(); return; }
-            if (canPieSwap()&&Math.random()<0.5) { performPieSwap(); return; }
+            if (canPieSwap(true)&&Math.random()<0.5) { performPieSwap(true); return; }
 
             const valid=[];
             for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++)
@@ -1917,14 +1927,34 @@ function botEngineFactory() {
         },1);
     }
 
-    // ── Pie swap ──
+    // Like generateRandomGame, but every move is the smart bot's (the same search as the Bot reply button),
+    // playing both colours until the game ends or the button is pressed again.
+    function generateBotGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        cancelBot();
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true; generationKind='bot';
+        const t=document.getElementById('bot-game-button');
+        t.innerHTML=STOP_SVG;
+        t.title=t.dataset.tooltip='Stop generation (T)';
+        t.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
 
-    function canPieSwap() {
-        return turn===1 && currentMoveIndex===1 && !gameOver && !isGenerating;
+        generationInterval=setInterval(()=>{
+            if (gameOver || gameHistory.length > SIZE*SIZE*6) { stopGeneration(); return; }
+            if (botThinking) return;                    // a search is running: wait for its move
+            if (!botHasMove()) { stopGeneration(); return; }
+            startBotSearch();
+        },30);
     }
 
-    function performPieSwap(byBot) {
-        if (!canPieSwap()) { setMessage("Swap only available as White's first move."); return; }
+    // ── Pie swap ──
+
+    function canPieSwap(ignoreGenerating) {
+        return turn===1 && currentMoveIndex===1 && !gameOver && (ignoreGenerating || !isGenerating);
+    }
+
+    function performPieSwap(ignoreGenerating, byBot) {
+        if (!canPieSwap(ignoreGenerating)) { setMessage("Swap only available as White's first move."); return; }
         if (currentMoveIndex<gameHistory.length-1) {
             const next=gameHistory[currentMoveIndex+1];
             if (next.lastWasPieSwap) { currentMoveIndex++; loadGameState(gameHistory[currentMoveIndex]); updateReplayButtons(); return; }
@@ -2251,7 +2281,7 @@ function botEngineFactory() {
 
     window.addEventListener('keydown',e=>{
         const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
-        const keys=['r','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
+        const keys=['r','t','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
         if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
         else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
         else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
@@ -2259,6 +2289,7 @@ function botEngineFactory() {
         const bss=document.getElementById('board-size');
         switch(e.key.toLowerCase()) {
             case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 't': isGenerating?stopGeneration():generateBotGame(); break;
             case 'b': toggleBotReply(); break;
             case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
             case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
