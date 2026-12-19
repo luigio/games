@@ -26,6 +26,14 @@
         .stone.tile { width:88.62%;height:88.62%;border-radius:0; }
         .point.last-move::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:red;z-index:3; }
         .point.last-move.sq::after { width:19.5%;height:19.5%;border-radius:0; }
+        /* Piece fired from a tile: equilateral triangle pointing the way it moved. Area = circle's (pi/4*0.22^2 = 0.0380):
+           side 29.63%, height 25.66%. The box is 4/3 of the height tall with the apex at its top edge, so the triangle's
+           centroid is the box centre and rotating about it keeps the triangle centred on the point. */
+        .point.last-move.tri::after { width:29.63%;height:34.21%;border-radius:0;clip-path:polygon(50% 0,100% 75%,0 75%); }
+        .point.last-move.tri-n::after { transform:translate(-50%,-50%) rotate(0deg); }
+        .point.last-move.tri-e::after { transform:translate(-50%,-50%) rotate(90deg); }
+        .point.last-move.tri-s::after { transform:translate(-50%,-50%) rotate(180deg); }
+        .point.last-move.tri-w::after { transform:translate(-50%,-50%) rotate(270deg); }
         .point.choice::after { content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:22%;height:22%;border-radius:50%;background:rgb(128,128,128);z-index:3; }
         .replay-controls { display:flex;flex-wrap:nowrap;width:100%;gap:0.5em;overflow:hidden;justify-content:center; }
         .replay-controls button,.replay-controls select { flex:0 1 auto;padding:0.3em 0.5em;font-size:1em;border:2px solid black;background:white;cursor:pointer;transition:background 0.3s ease;min-width:0;text-overflow:clip;overflow:hidden;white-space:nowrap;max-width:100px; }
@@ -68,6 +76,7 @@
             <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
             <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
             <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game (R)" data-tooltip="Generate random game (R)" data-tooltip-alt="Stop generation (R)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-game-button" onmousedown="generateBotGame()" title="Generate bot game (T)" data-tooltip="Generate bot game (T)" data-tooltip-alt="Stop generation (T)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg></button>
             <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply (B)" data-tooltip="Bot reply is OFF (B)" data-tooltip-alt="Bot reply is ON (B)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
             <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
                 <option value="" disabled selected hidden>Save</option>
@@ -94,6 +103,1024 @@
     </div>
 </div>
 
+<script type="text/plain" id="engine-build-notes">
+Sutura bot engine - build notes
+================================
+The bot's search is written in C (source in the next block, id="engine-c-source") and compiled to
+WebAssembly; the compiled module is embedded below as base64 (id="engine-wasm-b64").
+The page loads it inside the Web Worker. If WebAssembly or Workers are unavailable the page falls back to
+the JavaScript engine (function botEngineFactory in the main script), which implements the same rules and
+the same search and is the readable reference for the C code.
+
+To change the engine: edit the C source, rebuild, and replace the base64 block (and the C block) in this file.
+
+  clang --target=wasm32 -O3 -ffreestanding -nostdlib -mbulk-memory \
+        -Wl,--no-entry -Wl,--initial-memory=33554432 -Wl,--max-memory=33554432 \
+        -Wl,-z,stack-size=262144 -Wl,--strip-all -Wl,--lto-O3 \
+        -o engine.wasm engine.c
+  base64 -w0 engine.wasm        # paste into the engine-wasm-b64 block
+
+(Built with clang 18 + wasm-ld 18. Needs a browser with WebAssembly bulk-memory support: Chrome 75+,
+Firefox 79+, Safari 15+.)
+
+Wrapper (main script): botMakeWasmFacade() calls the exports init / board_ptr / think / res_tile / res_final_ptr /
+last_score / last_depth / self_play; botMakeJsFacade() gives the JavaScript engine the same think / selfPlay
+interface. The module imports env.now() (performance.now) for its time limit. Its memory is fixed at 32 MB
+(16 MB transposition table, cleared at every think, as in the JavaScript engine).
+
+Rule change vs. the original game: a tile can only jump over friendly DISKS, never over another tile; the walk from the
+empty corner stops at the first tile it meets (resOpts, both engines). tileUseful stays deliberately permissive.
+
+Verification: with the same hash keys and a fixed depth, the C engine and the JavaScript engine return the same
+move, the same board to finish the turn on, the same score and depth and the same node count (checked on
+thousands of searches from random positions of 5x5 to 13x13 boards, with and without the random tie-break).
+Speed at equal search work: about 1.7-1.8x the JavaScript engine in V8 (about 2x as native code).
+</script>
+<script type="text/plain" id="engine-c-source">
+/*
+ * Sutura bot engine - C port of botEngineFactory (the JavaScript engine in the page), built as
+ * freestanding WebAssembly (no libc).
+ *
+ * Board cells: -1 empty, 0/1 black/white disk, 2/3 black/white tile. A point is x*n+y (x = row from
+ * the top, y = column). Black connects row 0 to row n-1, White column 0 to column n-1 (orthogonal
+ * chains; disks and tiles of a colour both count).
+ *
+ * A move is either a plain one (place a disk on an empty point, or turn an own disk into a tile) or a
+ * placement that creates naked diagonals, which the same turn then resolves by jumping own tiles onto
+ * empty corners (see resOpts). The search resolves such placements lazily: only when it really tries
+ * them (genMoves(lazy)) and tries at most MAXF distinct ways to finish the turn.
+ *
+ * Search: iterative-deepening alpha-beta with a transposition table (cleared at every think), killer
+ * and history move ordering, a "bucket Dijkstra" shortest-path evaluation and threat extensions.
+ *
+ * Interface (see the JavaScript wrapper in the page):
+ *   init(seed)                      seed the hash keys and the random generator, clear the table
+ *   board_ptr()                     address of the n*n int8 input board (write it before think/self_play/...)
+ *   think(n, toMove, ms, maxDepth)  best point for toMove (-1: no legal move); runs for at most ms
+ *   res_tile() / res_final_ptr()    details of the chosen move: is it "turn the disk on that point into a
+ *                                   tile", and (only for a placement that needs resolving) the n*n board
+ *                                   the turn must end on, else 0
+ *   last_score() / last_depth() / last_nodes()   details of the last think()
+ *   self_play(n, toMove, ms)        play the position out engine-vs-engine, returns winner 0/1 (2: draw/stuck)
+ *   has_move(n, toMove)             1 if toMove has any legal move
+ *   count_moves(n, toMove)          number of distinct legal moves (placements counted per way to finish)
+ *   set_rand(flag, seed)            1 (default): random tie-break between equally ordered root moves;
+ *                                   0: deterministic. A non-zero seed reseeds that generator.
+ * The host must provide env.now() -> milliseconds (performance.now()).
+ */
+typedef signed char i8;
+typedef unsigned char u8;
+typedef short i16;
+typedef unsigned short u16;
+typedef int i32;
+typedef unsigned int u32;
+typedef unsigned long long u64;
+
+#ifdef __wasm__
+#define EXPORT(name) __attribute__((export_name(name)))
+__attribute__((import_module("env"), import_name("now"))) extern double js_now(void);
+#else
+#define EXPORT(name)
+#include <time.h>
+static double js_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6; }
+#endif
+
+#define MAXN 361          /* 19*19 */
+#define INF 99
+#define WIN 100000
+#define MAXM 2048
+#define MAXF 4            /* ways of finishing a turn that are kept per placement */
+#define PEND 1000         /* move code N*PEND+p: placement that still has to be resolved */
+#define MAXPLY 64
+#define TT_BITS 20
+#define TT_SIZE (1 << TT_BITS)
+#define TT_MASK (TT_SIZE - 1)
+#define VMAX 400          /* ints per recorded way of finishing a turn */
+#define KMAX 8
+#define QCAP (16 * MAXN)
+
+/* tunables (same values as the defaults of createAB in the page) */
+static const int P_evalMul = 100, P_tempo = 30, P_maxDepth = 40, P_ext = 6;
+static const int P_K1 = 4, P_K2 = 6, P_K3 = 8;
+static const double P_itFactor = 2.0;
+static int P_rand = 1;
+
+static const int DX[4] = {0, 1, 0, -1}, DY[4] = {1, 0, -1, 0};
+
+typedef struct { i32 n, toMove, winner, moves; u32 h1, h2; i32 t0, t1; i8 b[MAXN]; } State;
+/* one way of finishing a turn: cell,value pairs (the placed point first, then tile T / empty E per step) */
+typedef struct { i32 len; i16 d[VMAX]; } Var;
+
+static inline int imin(int a, int b) { return a < b ? a : b; }
+
+/* ---------- random numbers / Zobrist keys ---------- */
+static u32 seed_ = 2463534242u;
+static u32 rnd(void) { u32 x = seed_; x ^= x << 13; x ^= x >> 17; x ^= x << 5; seed_ = x; return x; }
+static u32 Z1[4 * MAXN], Z2[4 * MAXN], ZS1[2], ZS2[2];
+static u32 rs_ = 88172645u;
+static double rand01(void) { u32 x = rs_; x ^= x << 13; x ^= x >> 17; x ^= x << 5; rs_ = x; return x / 4294967296.0; }
+
+static i32 stack_[MAXN], seen_[MAXN], stamp_ = 0;
+/* row / column of every point for the current board size (avoids a division per visited cell) */
+static u8 rowT[MAXN], colT[MAXN];
+static int tabN = 0;
+static void setupN(int n) {
+    if (n == tabN) return;
+    for (int p = 0; p < n * n; p++) { rowT[p] = (u8)(p / n); colT[p] = (u8)(p % n); }
+    tabN = n;
+}
+
+/* ---------- state helpers ---------- */
+static inline void copyState(State *d, const State *s) {
+    __builtin_memcpy(d->b, s->b, (unsigned)(s->n * s->n));
+    d->n = s->n; d->toMove = s->toMove; d->winner = s->winner; d->moves = s->moves;
+    d->h1 = s->h1; d->h2 = s->h2; d->t0 = s->t0; d->t1 = s->t1;
+}
+static void hashBoard(State *S) {
+    u32 h1 = 0, h2 = 0;
+    for (int p = 0; p < S->n * S->n; p++) { int v = S->b[p]; if (v >= 0) { h1 ^= Z1[v * MAXN + p]; h2 ^= Z2[v * MAXN + p]; } }
+    S->h1 = h1; S->h2 = h2;
+}
+static void countTiles(State *S) {
+    int a = 0, c = 0;
+    for (int p = 0; p < S->n * S->n; p++) { int v = S->b[p]; if (v == 2) a++; else if (v == 3) c++; }
+    S->t0 = a; S->t1 = c;
+}
+static inline void setCell(State *S, int p, int v) {
+    int o = S->b[p];
+    if (o >= 0) { S->h1 ^= Z1[o * MAXN + p]; S->h2 ^= Z2[o * MAXN + p]; }
+    S->b[p] = (i8)v; S->h1 ^= Z1[v * MAXN + p]; S->h2 ^= Z2[v * MAXN + p];
+}
+
+/* ---------- rules ---------- */
+/* Is there a naked diagonal of colour col in one of the (up to four) 2x2 squares touching p? */
+static int nakedAt(const i8 *b, int n, int p, int col) {
+    int x = rowT[p], y = colT[p];
+    for (int r = x - 1; r <= x; r++) {
+        if (r < 0 || r > n - 2) continue;
+        for (int c = y - 1; c <= y; c++) {
+            if (c < 0 || c > n - 2) continue;
+            int i = r * n + c, v;
+            v = b[i];         int TL = v < 0 ? -1 : (v & 1);
+            v = b[i + 1];     int TR = v < 0 ? -1 : (v & 1);
+            v = b[i + n];     int BL = v < 0 ? -1 : (v & 1);
+            v = b[i + n + 1]; int BR = v < 0 ? -1 : (v & 1);
+            if (TL == col && BR == col && TR != col && BL != col) return 1;
+            if (TR == col && BL == col && TL != col && BR != col) return 1;
+        }
+    }
+    return 0;
+}
+/* The two empty-able corners of every naked diagonal of colour col, appended flat to out. */
+static int nakedPairs(const i8 *b, int n, int col, i32 *out, int cap) {
+    int cnt = 0;
+    for (int r = 0; r < n - 1; r++) for (int c = 0; c < n - 1; c++) {
+        int i = r * n + c, v;
+        v = b[i];         int TL = v < 0 ? -1 : (v & 1);
+        v = b[i + 1];     int TR = v < 0 ? -1 : (v & 1);
+        v = b[i + n];     int BL = v < 0 ? -1 : (v & 1);
+        v = b[i + n + 1]; int BR = v < 0 ? -1 : (v & 1);
+        if (TL == col && BR == col && TR != col && BL != col) { if (cnt + 2 <= cap) { out[cnt] = i + 1; out[cnt + 1] = i + n; cnt += 2; } }
+        if (TR == col && BL == col && TL != col && BR != col) { if (cnt + 2 <= cap) { out[cnt] = i; out[cnt + 1] = i + n + 1; cnt += 2; } }
+    }
+    return cnt;
+}
+/* Resolution steps (tile T, empty point E), appended flat as T,E, first occurrence order. */
+static int resOpts(const i8 *b, int n, int col, const i32 *pairs, int np, i32 *opts, int cap) {
+    int cnt = 0;
+    for (int k = 0; k < np; k++) {
+        int E = pairs[k];
+        if (b[E] >= 0) continue;
+        int ex = rowT[E], ey = colT[E];
+        for (int d = 0; d < 4; d++) for (int s = 1; s <= n; s++) {
+            int tx = ex + DX[d] * s, ty = ey + DY[d] * s;
+            if (tx < 0 || tx >= n || ty < 0 || ty >= n) break;
+            int T = tx * n + ty, v = b[T];
+            if (v < 0 || (v & 1) != col) break;
+            if (v == col + 2) {
+                int dup = 0;
+                for (int j = 0; j < cnt; j += 2) if (opts[j] == T && opts[j + 1] == E) { dup = 1; break; }
+                if (!dup && cnt + 2 <= cap) { opts[cnt] = T; opts[cnt + 1] = E; cnt += 2; }
+                break;                           /* a tile cannot be jumped: the walk ends here */
+            }
+        }
+    }
+    return cnt;
+}
+
+/* All distinct ways (at most MAXF) to finish a turn that placed a disk of colour col on p (already in b).
+   The board is determined by which cells changed, so visited states are keyed on the set of changed cells. */
+#define VSZ 8192
+static u64 vkeys[VSZ]; static u32 vstamp[VSZ], vcur = 0;
+static i16 chg[VMAX + 8]; static int chgLen;
+static int rf_budget, rf_nfin, rf_col, rf_n; static i8 *rf_b; static Var *rf_out;
+static int g_overflow = 0;       /* ways of finishing a turn dropped for lack of room (expected to stay 0) */
+
+static void rf_rec(void) {
+    if (rf_nfin >= MAXF || --rf_budget < 0) return;
+    u32 h1 = 0, h2 = 0;
+    for (int i = 0; i < chgLen; i += 2) { h1 ^= Z1[chg[i]]; h2 ^= Z2[chg[i]]; }
+    u64 k = ((u64)h1 << 21) | (u64)(h2 >> 11);
+    u32 slot = (u32)((k * 0x9E3779B97F4A7C15ull) >> 51) & (VSZ - 1);
+    while (vstamp[slot] == vcur) { if (vkeys[slot] == k) return; slot = (slot + 1) & (VSZ - 1); }
+    vstamp[slot] = vcur; vkeys[slot] = k;
+    i8 *b = rf_b; int n = rf_n, col = rf_col;
+    i32 pairs[64];
+    int np = nakedPairs(b, n, col, pairs, 64);
+    if (!np) {
+        if (chgLen <= VMAX) {
+            Var *o = &rf_out[rf_nfin++];
+            o->len = chgLen;
+            for (int i = 0; i < chgLen; i++) o->d[i] = chg[i];
+        } else g_overflow++;
+        return;
+    }
+    i32 opts[160];
+    int no = resOpts(b, n, col, pairs, np, opts, 160);
+    for (int i = 0; i < no; i += 2) {
+        int T = opts[i], E = opts[i + 1];
+        if (chgLen + 4 > VMAX) { g_overflow++; continue; }
+        b[T] = (i8)col; b[E] = (i8)col;
+        chg[chgLen++] = (i16)T; chg[chgLen++] = (i16)col; chg[chgLen++] = (i16)E; chg[chgLen++] = (i16)col;
+        rf_rec();
+        chgLen -= 4; b[T] = (i8)(col + 2); b[E] = -1;
+        if (rf_nfin >= MAXF || rf_budget < 0) return;
+    }
+}
+static int resolveFinals(State *S, int col, int p, Var *out) {
+    rf_b = S->b; rf_n = S->n; rf_col = col; rf_out = out; rf_nfin = 0; rf_budget = 2000;
+    chgLen = 0; chg[chgLen++] = (i16)p; chg[chgLen++] = (i16)col;
+    vcur++;
+    rf_rec();
+    return rf_nfin;
+}
+
+/* Could a tile made from the own disk on p ever be used? (Same test as the page's tileMayBeUseful.) */
+static int tileUseful(const i8 *b, int n, int p, int col) {
+    int x = rowT[p], y = colT[p];
+    for (int d = 0; d < 4; d++) for (int s = 1; s <= n; s++) {
+        int ex = x + DX[d] * s, ey = y + DY[d] * s;
+        if (ex < 0 || ex >= n || ey < 0 || ey >= n) break;
+        int w = b[ex * n + ey];
+        if (w >= 0 && (w & 1) != col) break;     /* enemy piece: cannot be jumped */
+        if (w >= 0) continue;                    /* friendly piece: jump over it (kept permissive: a tile there may turn into a disk later) */
+        for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) {
+            int fx = ex + sx, fy = ey + sy;
+            if (fx < 0 || fx >= n || fy < 0 || fy >= n) continue;
+            int v = b[fx * n + fy];
+            if (v >= 0 && (v & 1) == col) continue;
+            v = b[(ex + sx) * n + ey];
+            if (v >= 0 && (v & 1) != col) continue;
+            v = b[ex * n + ey + sy];
+            if (v >= 0 && (v & 1) != col) continue;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Moves: p (plain), p+N*PEND (lazy placement needing resolution) or p+N*k (k-th variant in vars, 1-based). */
+static int genMoves(State *S, int color, i32 *out, Var *vars, int lazy) {
+    i8 *b = S->b; int n = S->n, N = n * n, cnt = 0, vc = 0;
+    for (int p = 0; p < N; p++) {
+        int v = b[p];
+        if (v < 0) {
+            b[p] = (i8)color;
+            if (!nakedAt(b, n, p, color)) { if (cnt < MAXM) out[cnt++] = p; }
+            else if (lazy) { if (cnt < MAXM) out[cnt++] = p + N * PEND; }
+            else {
+                int nf = resolveFinals(S, color, p, &vars[vc]);
+                for (int i = 0; i < nf; i++) { vc++; if (cnt < MAXM) out[cnt++] = p + N * vc; }
+            }
+            b[p] = -1;
+        } else if (v == color) {
+            if (tileUseful(b, n, p, color) && cnt < MAXM) out[cnt++] = p;
+        }
+    }
+    return cnt;
+}
+
+/* Does the group of `color` pieces containing `start` touch both edges? */
+static int reaches(const State *S, int color, int start) {
+    const i8 *b = S->b; int n = S->n;
+    stamp_++;
+    int sp = 0, a = 0, z = 0;
+    seen_[start] = stamp_; stack_[sp++] = start;
+    while (sp > 0) {
+        int p = stack_[--sp], x = rowT[p], y = colT[p];
+        if (color == 0) { if (x == 0) a = 1; if (x == n - 1) z = 1; }
+        else { if (y == 0) a = 1; if (y == n - 1) z = 1; }
+        if (a && z) return 1;
+        int q, v;
+        if (x > 0)     { q = p - n; v = b[q]; if (v >= 0 && (v & 1) == color && seen_[q] != stamp_) { seen_[q] = stamp_; stack_[sp++] = q; } }
+        if (x < n - 1) { q = p + n; v = b[q]; if (v >= 0 && (v & 1) == color && seen_[q] != stamp_) { seen_[q] = stamp_; stack_[sp++] = q; } }
+        if (y > 0)     { q = p - 1; v = b[q]; if (v >= 0 && (v & 1) == color && seen_[q] != stamp_) { seen_[q] = stamp_; stack_[sp++] = q; } }
+        if (y < n - 1) { q = p + 1; v = b[q]; if (v >= 0 && (v & 1) == color && seen_[q] != stamp_) { seen_[q] = stamp_; stack_[sp++] = q; } }
+    }
+    return 0;
+}
+
+/* Play the plain move at p (v == 0) or the placement at p finished the way v says. */
+static void applyMove(State *S, int p, const Var *v) {
+    int color = S->toMove;
+    if (v) {
+        for (int i = 0; i < v->len; i += 2) {
+            int c = v->d[i];
+            if (S->b[c] >= 2) { if (color == 0) S->t0--; else S->t1--; }     /* a tile used up */
+            setCell(S, c, v->d[i + 1]);
+        }
+    } else if (S->b[p] < 0) setCell(S, p, color);
+    else { setCell(S, p, color + 2); if (color == 0) S->t0++; else S->t1++; }
+    S->moves++;
+    /* only the new disks can complete a connection (a new tile changes nothing) */
+    int won = 0;
+    if (v) {
+        won = reaches(S, color, p);
+        for (int i = 4; i < v->len && !won; i += 4) won = reaches(S, color, v->d[i]);
+    } else if (S->b[p] == color) won = reaches(S, color, p);
+    if (won) { S->winner = color; return; }
+    S->toMove = 1 - color;
+}
+static void applyMoveCode(State *S, int m, const Var *vars) {
+    int N = S->n * S->n, p = m % N, vi = m / N;
+    applyMove(S, p, vi > 0 ? &vars[vi - 1] : 0);
+}
+
+/* ---------- distance fields ---------- */
+static i32 Qb[3 * QCAP], qh[3], qt[3];
+static int hazardAt(const i8 *b, int n, int qx, int qy, int kq, int color) {
+    int v;
+    if (kq < 2) {
+        int r = kq == 0 ? qx + 1 : qx - 1;
+        if (r < 0 || r >= n) return 0;
+        int base = r * n;
+        if (qy > 0)     { v = b[base + qy - 1]; if (v >= 0 && (v & 1) == color) return 1; }
+        if (qy < n - 1) { v = b[base + qy + 1]; if (v >= 0 && (v & 1) == color) return 1; }
+    } else {
+        int c = kq == 2 ? qy + 1 : qy - 1;
+        if (c < 0 || c >= n) return 0;
+        if (qx > 0)     { v = b[(qx - 1) * n + c]; if (v >= 0 && (v & 1) == color) return 1; }
+        if (qx < n - 1) { v = b[(qx + 1) * n + c]; if (v >= 0 && (v & 1) == color) return 1; }
+    }
+    return 0;
+}
+static int tileReaches(const i8 *b, int n, int E, int color) {
+    int ex = rowT[E], ey = colT[E];
+    for (int d = 0; d < 4; d++) for (int s = 1; s <= n; s++) {
+        int tx = ex + DX[d] * s, ty = ey + DY[d] * s;
+        if (tx < 0 || tx >= n || ty < 0 || ty >= n) break;
+        int v = b[tx * n + ty];
+        if (v < 0 || (v & 1) != color) break;
+        if (v == color + 2) return 1;
+    }
+    return 0;
+}
+static int entryCost(const i8 *b, int n, int p, int k, int color) {
+    int x = rowT[p], y = colT[p];
+    int rs = k == 0 ? 0 : -1, re = k == 1 ? -1 : 0;
+    int cs = k == 2 ? 0 : -1, ce = k == 3 ? -1 : 0;
+    for (int r = x + rs; r <= x + re; r++) {
+        if (r < 0 || r > n - 2) continue;
+        for (int c = y + cs; c <= y + ce; c++) {
+            if (c < 0 || c > n - 2) continue;
+            int pr = x - r, pc = y - c;
+            int v = b[(r + 1 - pr) * n + (c + 1 - pc)];
+            if (v < 0 || (v & 1) != color) continue;
+            int e1 = (r + pr) * n + (c + 1 - pc), e2 = (r + 1 - pr) * n + (c + pc);
+            v = b[e1]; if (v >= 0 && (v & 1) == color) continue;
+            v = b[e2]; if (v >= 0 && (v & 1) == color) continue;
+            if ((b[e1] < 0 && tileReaches(b, n, e1, color)) || (b[e2] < 0 && tileReaches(b, n, e2, color))) continue;
+            return 2;
+        }
+    }
+    return 1;
+}
+/* With early set, stops as soon as the far edge is reached and returns that distance. */
+static int distField(const i8 *b, int n, int color, int side, i16 *out, int early) {
+    int N = n * n;
+    for (int i = 0; i < N; i++) out[i] = INF;
+    qh[0] = qh[1] = qh[2] = 0; qt[0] = qt[1] = qt[2] = 0;
+    for (int k = 0; k < n; k++) {
+        int p = color == 0 ? (side == 0 ? k : (n - 1) * n + k) : (side == 0 ? k * n : k * n + n - 1);
+        int v = b[p];
+        if (v >= 0 && (v & 1) != color) continue;
+        int c = v >= 0 ? 0 : entryCost(b, n, p, -1, color);
+        if (c < out[p]) { out[p] = (i16)c; Qb[c * QCAP + qt[c]++] = p; }
+    }
+    int qi = 0;
+    for (int d = 0;; d++) {
+        int base = qi * QCAP;
+        int h = qh[qi], t = qt[qi];
+        while (h < t) {
+            int p = Qb[base + h++];
+            if (out[p] != d) continue;       /* stale entry */
+            int x = rowT[p], y = colT[p];
+            if (early && (color == 0 ? x == n - 1 : y == n - 1)) return d;
+            for (int k = 0; k < 4; k++) {
+                int q, kq, qx = x, qy = y;
+                if (k == 0)      { if (x == 0) continue;     q = p - n; kq = 1; qx = x - 1; }
+                else if (k == 1) { if (x == n - 1) continue; q = p + n; kq = 0; qx = x + 1; }
+                else if (k == 2) { if (y == 0) continue;     q = p - 1; kq = 3; qy = y - 1; }
+                else             { if (y == n - 1) continue; q = p + 1; kq = 2; qy = y + 1; }
+                int v = b[q], nd;
+                if (v >= 0) { if ((v & 1) != color) continue; nd = d; }
+                else { if (d + 1 >= out[q]) continue; nd = d + (hazardAt(b, n, qx, qy, kq, color) ? entryCost(b, n, q, kq, color) : 1); }
+                if (nd < out[q]) {
+                    out[q] = (i16)nd;
+                    if (nd == d) Qb[base + t++] = q;
+                    else { int j = nd - (nd / 3) * 3; Qb[j * QCAP + qt[j]++] = q; }
+                }
+            }
+        }
+        qh[qi] = 0; qt[qi] = 0;
+        int q1 = qi == 2 ? 0 : qi + 1, q2 = q1 == 2 ? 0 : q1 + 1;
+        if (qt[q1] == 0 && qt[q2] == 0) break;
+        qi = q1;
+    }
+    return INF;
+}
+/* Plain 0-1 field (every empty point costs 1), cheaper than distField; used for move ordering. */
+static i32 dq[12 * MAXN];
+static void distFast(const i8 *b, int n, int color, int side, i16 *out) {
+    int N = n * n;
+    for (int i = 0; i < N; i++) out[i] = INF;
+    int head = 6 * N, tail = 6 * N;
+    for (int k = 0; k < n; k++) {
+        int p = color == 0 ? (side == 0 ? k : (n - 1) * n + k) : (side == 0 ? k * n : k * n + n - 1);
+        int v = b[p];
+        if (v >= 0 && (v & 1) != color) continue;
+        if (v >= 0) { out[p] = 0; dq[--head] = p; }
+        else if (out[p] > 1) { out[p] = 1; dq[tail++] = p; }
+    }
+    while (head < tail) {
+        int p = dq[head++], d = out[p], x = rowT[p], y = colT[p];
+        for (int k = 0; k < 4; k++) {
+            int q;
+            if (k == 0)      { if (x == 0) continue;     q = p - n; }
+            else if (k == 1) { if (x == n - 1) continue; q = p + n; }
+            else if (k == 2) { if (y == 0) continue;     q = p - 1; }
+            else             { if (y == n - 1) continue; q = p + 1; }
+            int v = b[q];
+            if (v >= 0 && (v & 1) != color) continue;
+            int c = v >= 0 ? 0 : 1, nd = d + c;
+            if (nd < out[q]) { out[q] = (i16)nd; if (c == 0) dq[--head] = q; else dq[tail++] = q; }
+        }
+    }
+}
+static int edgeDist(int n, int color, const i16 *f) {
+    int best = INF;
+    for (int k = 0; k < n; k++) { int p = color == 0 ? (n - 1) * n + k : k * n + n - 1; if (f[p] < best) best = f[p]; }
+    return best;
+}
+
+/* ---------- alpha-beta search ---------- */
+/* d1 is the searched depth + 1, so that an all-zero table means "empty" (depth -1) */
+typedef struct { u32 k1, k2; i32 v; i16 m; u8 d1; u8 f; } TTE;
+static TTE tt[TT_SIZE];
+static i16 fa[MAXN], fb[MAXN], ga[MAXN], gb[MAXN];
+static State plies[MAXPLY + 1];
+static i32 mvs[MAXPLY + 1][MAXM];
+static double scs[MAXPLY + 1][MAXM];
+static Var finBuf[MAXPLY + 1][MAXF];
+static Var rootVars[4 * MAXN + 8];
+static i32 rootMoves[MAXM];
+static double jit[MAXM];
+static i32 idxs[MAXM];
+static i32 killers[MAXPLY * 2];
+static double hist[2][MAXN];
+static int n_ = 0, N_ = 0, rootDepth = 0, aborted = 0;
+static u32 nodes = 0;
+static double deadline = 0;
+
+static void orderMoves(State *S, int cnt, const i32 *out, double *sc, int ttP, int ply) {
+    const i8 *b = S->b; int n = n_, N = N_, me = S->toMove, opp = 1 - me;
+    double c2 = (n - 1) / 2.0;
+    distFast(b, n, me, 0, fa);  distFast(b, n, me, 1, fb);
+    distFast(b, n, opp, 0, ga); distFast(b, n, opp, 1, gb);
+    int dm = edgeDist(n, me, fa), dO = edgeDist(n, opp, ga);
+    int k0 = killers[ply * 2], k1 = killers[ply * 2 + 1];
+    const double *h = hist[me];
+    for (int i = 0; i < cnt; i++) {
+        int p = out[i] % N, v = b[p];
+        double s;
+        if (v < 0) {
+            /* placing: prefer points on my shortest paths and on the opponent's */
+            int tm = fa[p] + fb[p] - 1, to = ga[p] + gb[p] - 1;
+            int x = rowT[p], y = colT[p];
+            double ax = x - c2; if (ax < 0) ax = -ax;
+            double ay = y - c2; if (ay < 0) ay = -ay;
+            s = -12 * imin(tm - dm, 5) - 10 * imin(to - dO, 5) - 0.4 * (ax + ay);
+        } else {
+            /* making a tile costs a tempo; better when the disk lies on my shortest paths */
+            int ta = fa[p] + fb[p];
+            s = -20 - 4 * imin(ta - dm, 5);
+        }
+        if (ply > 0 || !P_rand) s += h[p] * 0.01;     /* (at the root, history would break ties systematically) */
+        if (p == k0) s += 40; else if (p == k1) s += 30;
+        if (p == ttP) s += 1e6;
+        sc[i] = s;
+    }
+}
+
+static int search(int ply, int depth, int alpha, int beta) {
+    if ((++nodes & 255) == 0 && js_now() > deadline) aborted = 1;
+    if (aborted) return 0;
+    State *S = &plies[ply]; i8 *b = S->b; int me = S->toMove, n = n_, N = N_;
+    if (depth <= 0) {
+        int dm = distField(b, n, me, 0, fa, 1);
+        int dO = distField(b, n, 1 - me, 0, ga, 1);
+        /* threats (someone is a single point from winning) are searched on a little further */
+        if ((dm <= 1 || dO <= 1) && ply < rootDepth + P_ext && ply < MAXPLY - 2) depth = 1;
+        else return (dO - dm) * P_evalMul + P_tempo;
+    }
+
+    u32 k1 = S->h1 ^ ZS1[me], k2 = S->h2 ^ ZS2[me];
+    u32 idx = k1 & TT_MASK;
+    TTE *e = &tt[idx];
+    int ttMove = -1;
+    if (e->k1 == k1 && e->k2 == k2) {
+        ttMove = e->m;
+        if (e->d1 - 1 >= depth) {
+            int v = e->v;
+            if (v > WIN - 1000) v -= ply; else if (v < -WIN + 1000) v += ply;
+            int f = e->f;
+            if (f == 0) return v;
+            if (f == 1 && v >= beta) return v;
+            if (f == 2 && v <= alpha) return v;
+        }
+    }
+
+    i32 *out = mvs[ply]; double *sc = scs[ply]; Var *fin = finBuf[ply];
+    int cnt = genMoves(S, me, out, 0, 1);
+    if (cnt == 0) return 0;
+    orderMoves(S, cnt, out, sc, ttMove, ply);
+    State *child = &plies[ply + 1];
+    int alpha0 = alpha, K = depth == 1 ? P_K1 : depth == 2 ? P_K2 : P_K3;
+    int bestV = -2 * WIN, bestM = -1, tried = 0, cut = 0;
+    for (int i = 0; i < cnt && tried < K && !cut; i++) {
+        int bi = i; double bs = sc[i];
+        for (int j = i + 1; j < cnt; j++) if (sc[j] > bs) { bs = sc[j]; bi = j; }
+        if (bi != i) { i32 tp = out[i]; out[i] = out[bi]; out[bi] = tp; double ts = sc[i]; sc[i] = sc[bi]; sc[bi] = ts; }
+        int m0 = out[i], p = m0 % N;
+        /* a placement that needs resolving is resolved now, and each way of finishing it is tried */
+        int pend = (m0 / N) == PEND, reps = 1;
+        if (pend) { S->b[p] = (i8)me; reps = resolveFinals(S, me, p, fin); S->b[p] = -1; }
+        for (int r = 0; r < reps && tried < K; r++) {
+            tried++;
+            copyState(child, S); applyMove(child, p, pend ? &fin[r] : 0);
+            int v;
+            if (child->winner >= 0) v = child->winner == 2 ? 0 : WIN - (ply + 1);
+            else v = -search(ply + 1, depth - 1, -beta, -alpha);
+            if (aborted) return 0;
+            if (v > bestV) {
+                bestV = v; bestM = p;
+                if (v > alpha) {
+                    alpha = v;
+                    if (alpha >= beta) {
+                        if (killers[ply * 2] != p) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = p; }
+                        hist[me][p] += depth * depth;
+                        cut = 1; break;
+                    }
+                }
+            }
+        }
+    }
+    if (tried == 0) return 0;      /* every candidate turned out to be unplayable */
+    int flagT = 0;
+    if (bestV <= alpha0) flagT = 2; else if (bestV >= beta) flagT = 1;
+    int sv = bestV;
+    if (sv > WIN - 1000) sv += ply; else if (sv < -WIN + 1000) sv -= ply;
+    if (e->d1 - 1 <= depth || e->k1 != k1 || e->k2 != k2) {
+        e->k1 = k1; e->k2 = k2; e->v = sv; e->d1 = (u8)(depth + 1); e->f = (u8)flagT; e->m = (i16)bestM;
+    }
+    return bestV;
+}
+
+/* results of the last think() */
+static int g_move = -1, g_score = 0, g_depth = 0, g_tile = 0, g_hasFinal = 0;
+static i8 g_final[MAXN];
+static i8 g_board[MAXN];
+
+static void describe(const State *S, int m, const Var *vars) {
+    int N = S->n * S->n, p = m % N, vi = m / N;
+    g_tile = 0; g_hasFinal = 0;
+    if (S->b[p] >= 0) { g_tile = 1; return; }
+    if (vi == 0) return;
+    __builtin_memcpy(g_final, S->b, (unsigned)N);
+    const Var *ch = &vars[vi - 1];
+    for (int i = 0; i < ch->len; i += 2) g_final[ch->d[i]] = (i8)ch->d[i + 1];
+    g_hasFinal = 1;
+}
+
+/* Think about root for up to ms; returns the move code (-1 if none). Variants live in rootVars. */
+static int think_impl(const State *root, double ms, int maxDepth) {
+    n_ = root->n; N_ = n_ * n_;
+    int N = N_;
+    for (int i = 0; i < MAXPLY * 2; i++) killers[i] = -1;
+    for (int c = 0; c < 2; c++) for (int i = 0; i < N; i++) hist[c][i] = 0;
+    __builtin_memset(tt, 0, sizeof tt);
+    State *R = &plies[0]; copyState(R, root); hashBoard(R);
+    deadline = js_now() + ms; nodes = 0; aborted = 0;
+    g_score = 0; g_depth = 0; g_move = -1; g_tile = 0; g_hasFinal = 0;
+
+    int rcnt = genMoves(R, R->toMove, rootMoves, rootVars, 0);
+    double *sc = scs[0];
+    if (rcnt == 0) return -1;
+    /* A tiny random number per root move, fixed for this search and far smaller than any real difference in
+       ordering score: it only decides between moves whose scores are exactly equal (mirror images, say). */
+    for (int i = 0; i < rcnt; i++) jit[i] = P_rand ? rand01() * 0.001 : 0.0;
+    orderMoves(R, rcnt, rootMoves, sc, -1, 0);
+    for (int i = 0; i < rcnt; i++) sc[i] += jit[i];
+    int b0 = 0;
+    for (int i = 1; i < rcnt; i++) if (sc[i] > sc[b0]) b0 = i;
+    int bestMove = rootMoves[b0];            /* fallback if time runs out immediately */
+    int bestDepth = 0, bestScore = 0;
+    if (rcnt == 1) { g_move = bestMove; describe(R, bestMove, rootVars); return bestMove; }
+
+    for (int depth = 1; depth <= maxDepth; depth++) {
+        rootDepth = depth;
+        double it0 = js_now();
+        orderMoves(R, rcnt, rootMoves, sc, bestDepth > 0 ? bestMove % N : -1, 0);
+        for (int i = 0; i < rcnt; i++) sc[i] += jit[i];
+        for (int i = 0; i < rcnt; i++) {          /* stable sort of the move indices, best score first */
+            int key = i, j = i;
+            while (j > 0 && sc[idxs[j - 1]] < sc[key]) { idxs[j] = idxs[j - 1]; j--; }
+            idxs[j] = key;
+        }
+        int alpha = -2 * WIN, beta = 2 * WIN, bestV = -2 * WIN, bestM = -1;
+        State *child = &plies[1];
+        for (int oi = 0; oi < rcnt; oi++) {
+            int m = rootMoves[idxs[oi]];
+            copyState(child, R); applyMoveCode(child, m, rootVars);
+            int v;
+            if (child->winner >= 0) v = child->winner == 2 ? 0 : WIN - 1;
+            else v = -search(1, depth - 1, -beta, -alpha);
+            if (aborted) break;
+            if (v > bestV) { bestV = v; bestM = m; if (v > alpha) alpha = v; }
+            if (v >= WIN - 1) break;
+        }
+        if (aborted) break;
+        bestMove = bestM; bestScore = bestV; bestDepth = depth;
+        double lastIter = js_now() - it0;
+        if (bestV >= WIN - 100 || bestV <= -WIN + 100) break;     /* decided */
+        if (js_now() + lastIter * P_itFactor > deadline) break;
+    }
+    g_move = bestMove; g_score = bestScore; g_depth = bestDepth;
+    describe(R, bestMove, rootVars);
+    return bestMove;
+}
+
+static void loadState(int n, int toMove, State *S) {
+    setupN(n);
+    S->n = n; S->toMove = toMove; S->winner = -1; S->moves = 0; S->h1 = S->h2 = 0;
+    __builtin_memcpy(S->b, g_board, (unsigned)(n * n));
+    countTiles(S);
+}
+static State gS;
+static int okN(int n) { return n >= 3 && n <= 19; }
+
+EXPORT("init") void init(u32 seed) {
+    seed_ = seed ? seed : 1;
+    for (int i = 0; i < 4 * MAXN; i++) { Z1[i] = rnd(); Z2[i] = rnd(); }
+    for (int i = 0; i < 2; i++) { ZS1[i] = rnd(); ZS2[i] = rnd(); }
+    rs_ = rnd() | 1;
+    g_overflow = 0; g_move = -1;
+}
+EXPORT("board_ptr") i8 *board_ptr(void) { return g_board; }
+EXPORT("set_rand") void set_rand(int f, u32 seed) { P_rand = f; if (seed) rs_ = seed; }
+EXPORT("last_score") int last_score(void) { return g_score; }
+EXPORT("last_depth") int last_depth(void) { return g_depth; }
+EXPORT("last_nodes") int last_nodes(void) { return (int)nodes; }
+EXPORT("res_tile") int res_tile(void) { return g_tile; }
+EXPORT("res_final_ptr") i8 *res_final_ptr(void) { return g_hasFinal ? g_final : 0; }
+EXPORT("overflow_count") int overflow_count(void) { return g_overflow; }
+
+EXPORT("think") int think(int n, int toMove, double ms, int maxDepth) {
+    if (!okN(n)) return -1;
+    loadState(n, toMove, &gS);
+    int m = think_impl(&gS, ms, maxDepth > 0 ? maxDepth : P_maxDepth);
+    return m < 0 ? -1 : m % (n * n);
+}
+
+EXPORT("self_play") int self_play(int n, int toMove, double ms) {
+    if (!okN(n)) return 2;
+    static State S;
+    loadState(n, toMove, &S);
+    int cap = n * n * 3;
+    while (S.winner < 0 && S.moves < cap) {
+        int m = think_impl(&S, ms, P_maxDepth);
+        if (m < 0) { S.winner = 2; break; }
+        applyMoveCode(&S, m, rootVars);
+    }
+    return S.winner < 0 ? 2 : S.winner;
+}
+
+EXPORT("has_move") int has_move(int n, int toMove) {
+    if (!okN(n)) return 0;
+    loadState(n, toMove, &gS);
+    i8 *b = gS.b; int N = n * n;
+    static Var tmp[MAXF];
+    for (int p = 0; p < N; p++) {
+        int v = b[p];
+        if (v < 0) {
+            b[p] = (i8)toMove;
+            int ok = !nakedAt(b, n, p, toMove) || resolveFinals(&gS, toMove, p, tmp) > 0;
+            b[p] = -1;
+            if (ok) return 1;
+        } else if (v == toMove && tileUseful(b, n, p, toMove)) return 1;
+    }
+    return 0;
+}
+
+EXPORT("count_moves") int count_moves(int n, int toMove) {
+    if (!okN(n)) return 0;
+    loadState(n, toMove, &gS);
+    return genMoves(&gS, toMove, rootMoves, rootVars, 0);
+}
+</script>
+<script type="text/plain" id="engine-wasm-b64">
+AGFzbQEAAAABYA9gAAF8YAF/AGAAAX9gAn9/AGAEf398fwF/YAN/fH8Bf2AFf39/f38Bf2AGf39/f39/AGADf39/AGAEf39/fwF/YAN/f3wB
+f2ACf38Bf2AAAGAFf39/f38AYAN/f38BfwILAQNlbnYDbm93AAADGxoBAgMCAgICAgIEBQYHCAkKCwkMCQsNCQYOCQQFAXABAQEFBgEBgASA
+BAYJAX8BQeCj1gkLB6gBDgZtZW1vcnkCAARpbml0AAEJYm9hcmRfcHRyAAIIc2V0X3JhbmQAAwpsYXN0X3Njb3JlAAQKbGFzdF9kZXB0aAAF
+Cmxhc3Rfbm9kZXMABghyZXNfdGlsZQAHDXJlc19maW5hbF9wdHIACA5vdmVyZmxvd19jb3VudAAJBXRoaW5rAAoJc2VsZl9wbGF5ABAIaGFz
+X21vdmUAEQtjb3VudF9tb3ZlcwAVCv+tARqoAgEBfyAAQQEgAEEBSxshAUHwUiEAA0AgAEHAtYCAAGogAUENdCABcyIBQRF2IAFzIgFBBXQg
+AXMiATYCACAAQdDigIAAaiABQQ10IAFzIgFBEXYgAXMiAUEFdCABcyIBNgIAIABBBGoiAA0AC0EAIAFBDXQgAXMiAEERdiAAcyIAQQV0IABz
+IgA2AtDigIAAQQAgAEENdCAAcyIAQRF2IABzIgBBBXQgAHMiADYC2OKAgABBACAAQQ10IABzIgBBEXYgAHMiAEEFdCAAcyIANgLU4oCAAEEA
+IABBDXQgAHMiAEERdiAAcyIAQQV0IABzIgA2AtzigIAAQQAgAEENdCAAcyIAQRF2IABzIgBBBXQgAHNBAXI2AqCIgIAAQQBBADYC4OKAgAAL
+CABB8OKAgAALIABBACAANgKkiICAAAJAIAFFDQBBACABNgKgiICAAAsLCwBBACgC3OWAgAALCwBBACgC4OWAgAALCwBBACgC5OWAgAALCwBB
+AC0A6OWAgAALFABB8OWAgABBAEEALQDs5YCAABsLCwBBACgC4OKAgAAL1QQBB39BfyEEAkAgAEFsakFvSQ0AQQAhBQJAQQAoAsDoyIAAIABG
+DQAgACAAbCIGQQFxIQcCQCAGQQFGDQAgBkH8B3EhCEEAIQUDQCAFQdDoyIAAaiAFIABuIgY6AAAgBUHR6MiAAGogBUEBaiIJIABuIgo6AAAg
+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
+</script>
+
 <script>
     let SIZE = parseInt(document.getElementById('board-size').value);
     // Cell values: null = empty, 0/1 = black/white disk, 2/3 = black/white tile
@@ -102,7 +1129,7 @@
     let lastMarks = [];
     let gameHistory = [];
     let currentMoveIndex = -1;
-    let isGenerating = false, generationInterval = null;
+    let isGenerating = false, generationInterval = null, generationKind = 'random';   // 'random' | 'bot'
     let botReply = false;
     let gameOver = false, blackWins = false, whiteWins = false;
     // Turn in progress that needs naked-diagonal resolution:
@@ -112,11 +1139,9 @@
     const blackStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="black"/></svg>`;
     const whiteStoneSVG = `<svg class="stone-icon" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="white" stroke="black" stroke-width="5"/></svg>`;
     const DIRS = [[0,1],[1,0],[0,-1],[-1,0]];
-    // Tiles move like rooks: the new disk may go on any empty point in a straight orthogonal line
-    // from the tile, with only empty points in between. Set to false to restore the old rule
-    // (new disk only on a point orthogonally adjacent to the tile).
-    const ROOK_TILES = true;
-    function reach() { return ROOK_TILES ? SIZE : 1; }
+    // Tiles move by jumping: orthogonally over any number (zero or more) of friendly DISKS
+    // (disks of the tile's own color) and landing on the first empty point beyond.
+    // Enemy pieces and other tiles (even friendly ones) cannot be jumped, so they block the line.
 
     // ── Unnamed core logic ──
 
@@ -138,8 +1163,9 @@
     }
 
     // One resolution step: turn a tile of `color` (at T) into a disk and place a disk on an
-    // empty point E orthogonally adjacent to T, where E is an empty corner of a naked
-    // diagonal of `color` (so the new disk at E removes that diagonal). T need not touch it.
+    // empty point E that T can jump to (orthogonally over zero or more friendly disks, landing on
+    // the first empty point), where E is an empty corner of a naked diagonal of `color`
+    // (so the new disk at E removes that diagonal). T need not touch it.
     function resolutionOptions(b, color) {
         const seen = new Set(), opts = [];
         for (const d of nakedList(b)) {
@@ -147,17 +1173,19 @@
             for (const [er,ec] of d.o) {
                 if (b[er][ec] !== null) continue;
                 for (const [dx,dy] of DIRS) {
-                    // walk away from E over empty points; the first piece met must be an own tile
-                    for (let step=1; step<=reach(); step++) {
+                    // walk away from E over friendly disks; the first tile met this way can jump to E
+                    // (E is the first empty point beyond the run of disks). Empty points, enemy
+                    // pieces and tiles end the walk (a tile cannot be jumped over).
+                    for (let step=1; step<=SIZE; step++) {
                         const tr=er+dx*step, tc=ec+dy*step;
                         if (tr<0||tr>=SIZE||tc<0||tc>=SIZE) break;
                         const v=b[tr][tc];
+                        if (v===null || v%2!==color) break;
                         if (v===color+2) {
                             const k=tr+','+tc+','+er+','+ec;
                             if (!seen.has(k)) { seen.add(k); opts.push({tr,tc,er,ec}); }
-                            break;
+                            break;                      // a tile cannot be jumped: the walk ends here
                         }
-                        if (v!==null) break;
                     }
                 }
             }
@@ -339,22 +1367,30 @@
             const mk = lastMarks.find(([a,b])=>a===i&&b===j);
             if (picked || mk) point.classList.add('last-move');
             else point.classList.remove('last-move');
-            point.classList.toggle('sq', !picked && !!mk && !!mk[2]);
+            const shape = !picked && mk ? mk[2] : 0;
+            point.classList.toggle('sq', shape === 1);
+            point.classList.toggle('tri', shape === 2);
+            for (const d of ['n','e','s','w']) point.classList.toggle('tri-'+d, shape === 2 && mk[3] === d);
         }
     }
 
     // ── Notation ──
     // A move is the color plus a point, e.g. Bc3. If the point is empty a disk is placed
     // there; if it holds a disk of the mover's color it is turned into a tile.
-    // Each resolution step appends -<tile point><direction>[<rank>], e.g. Bc3-d4n or Bc3-d4n2:
-    // the tile at d4 becomes a disk and a new disk goes to a legal target in that direction
-    // (n, s, e or w). Legal targets (empty corners of a naked diagonal that the tile can reach)
-    // are ranked nearest first; no number means the nearest, 2 the next nearest, and so on.
+    // Each resolution step appends -<tile point><direction>, e.g. Bc3-d4n:
+    // the tile at d4 becomes a disk and a new disk goes to the legal target in that direction
+    // (n, s, e or w). A tile can jump to at most one point per direction (the first empty point
+    // beyond its run of friendly disks), so the direction alone identifies the step.
     // Steps the game plays by itself (the only possible step, or one present in every way to finish
     // the turn) are left out; loading plays them again. Verbose records that list every step are
     // still accepted.
 
     function sqName(x,y) { return String.fromCharCode(97+y)+(SIZE-x); }
+    // The two highlight marks of a resolution step: a square on the tile that fired and a triangle, pointing the
+    // way it moved, on the piece that landed. (Marks: [x,y] circle, [x,y,1] square, [x,y,2,dir] triangle.)
+    function stepMarks(s) {
+        return [[s.tr,s.tc,1],[s.er,s.ec,2,dirFromDelta(Math.sign(s.er-s.tr),Math.sign(s.ec-s.tc))]];
+    }
     function dirFromDelta(dx, dy) {
         if (dx===-1) return 'n'; if (dx===1) return 's';
         if (dy===-1) return 'w'; return 'e';
@@ -363,20 +1399,18 @@
         if (d==='n') return [-1,0]; if (d==='s') return [1,0];
         if (d==='w') return [0,-1]; return [0,1];
     }
-    // Legal targets for the tile at (tr,tc) in direction (dx,dy), nearest first.
-    function stepTargets(b, color, tr, tc, dx, dy) {
+    // The legal step for the tile at (tr,tc) in direction (dx,dy), or undefined if there is none.
+    function stepTarget(b, color, tr, tc, dx, dy) {
         return resolutionOptions(b, color)
-            .filter(o=>o.tr===tr&&o.tc===tc&&Math.sign(o.er-tr)===dx&&Math.sign(o.ec-tc)===dy)
-            .sort((p,q)=>(Math.abs(p.er-tr)+Math.abs(p.ec-tc))-(Math.abs(q.er-tr)+Math.abs(q.ec-tc)));
+            .find(o=>o.tr===tr&&o.tc===tc&&Math.sign(o.er-tr)===dx&&Math.sign(o.ec-tc)===dy);
     }
-    // Copy of step o carrying its rank among the legal targets; call before applying it to b.
-    function rankedStep(b, color, o) {
-        const list = stepTargets(b, color, o.tr, o.tc, Math.sign(o.er-o.tr), Math.sign(o.ec-o.tc));
-        return {tr:o.tr, tc:o.tc, er:o.er, ec:o.ec, rank:list.findIndex(p=>p.er===o.er&&p.ec===o.ec)+1};
+    // Plain copy of step o (so flags like `auto` don't leak into the option list).
+    function stepOf(o) {
+        return {tr:o.tr, tc:o.tc, er:o.er, ec:o.ec};
     }
     function buildNotation(color, type, x, y, steps) {
         return (color?'W':'B')+sqName(x,y)+
-               steps.filter(s=>!s.auto).map(s=>'-'+sqName(s.tr,s.tc)+dirFromDelta(Math.sign(s.er-s.tr),Math.sign(s.ec-s.tc))+(s.rank>1?s.rank:'')).join('');
+               steps.filter(s=>!s.auto).map(s=>'-'+sqName(s.tr,s.tc)+dirFromDelta(Math.sign(s.er-s.tr),Math.sign(s.ec-s.tc))).join('');
     }
 
     // ── Play ──
@@ -397,11 +1431,11 @@
     }
 
     function applyStep(o, auto) {
-        const st = rankedStep(board, turn, o);   // rank among legal targets, for the notation
+        const st = stepOf(o);
         st.auto = !!auto;                        // played by the game, not chosen by the player
         applyOpt(board, o, turn);
         pending.steps.push(st);
-        lastMarks.push([o.tr,o.tc,1],[o.er,o.ec]);
+        lastMarks.push(...stepMarks(o));
         pending.tile = null; pending.empty = null;
     }
 
@@ -465,16 +1499,16 @@
                 const {o, opts} = nextForcedStep(color);
                 if (!opts.length) return false;
                 if (!o) return true;                       // a choice for the player
-                steps.push(Object.assign(rankedStep(board, color, o), {auto:true}));
+                steps.push(Object.assign(stepOf(o), {auto:true}));
                 applyOpt(board, o, color);
             }
             return true;
         };
         if (!autoPlay()) return null;
         for (const t of toks) {
-            const o = stepTargets(board, color, t.tr, t.tc, t.dx, t.dy)[t.rank-1];
+            const o = stepTarget(board, color, t.tr, t.tc, t.dx, t.dy);
             if (!o) return null;
-            steps.push(Object.assign(rankedStep(board, color, o), {auto:false}));
+            steps.push(Object.assign(stepOf(o), {auto:false}));
             applyOpt(board, o, color);
             if (!autoPlay()) return null;
         }
@@ -484,9 +1518,9 @@
     function resolveVerbose(color, toks) {
         const steps = [];
         for (const t of toks) {
-            const o = stepTargets(board, color, t.tr, t.tc, t.dx, t.dy)[t.rank-1];
+            const o = stepTarget(board, color, t.tr, t.tc, t.dx, t.dy);
             if (!o) return null;
-            steps.push(Object.assign(rankedStep(board, color, o), {auto:false}));
+            steps.push(Object.assign(stepOf(o), {auto:false}));
             applyOpt(board, o, color);
         }
         return nakedList(board).length ? null : steps;
@@ -502,14 +1536,14 @@
                 const i = remaining.findIndex(r=>same(r,o));
                 if (i < 0) return null;
                 remaining.splice(i,1);
-                out.push(Object.assign(rankedStep(board, color, o), {auto:true}));
+                out.push(Object.assign(stepOf(o), {auto:true}));
                 applyOpt(board, o, color);
                 continue;
             }
             const i = remaining.findIndex(r=>opts.some(q=>same(q,r)));   // the player's next step
             if (i < 0) return null;
             const o2 = remaining.splice(i,1)[0];
-            out.push(Object.assign(rankedStep(board, color, o2), {auto:false}));
+            out.push(Object.assign(stepOf(o2), {auto:false}));
             applyOpt(board, o2, color);
         }
         return remaining.length ? null : out;
@@ -561,7 +1595,7 @@
         const color = turn;
         pending = null; clearChoices();
         lastMarks = [[x,y]];
-        for (const s of steps) lastMarks.push([s.tr,s.tc,1],[s.er,s.ec]);
+        for (const s of steps) lastMarks.push(...stepMarks(s));
         turn = turn===0?1:0;
         const state = saveGameState();
         state.notation = buildNotation(color, type, x, y, steps);
@@ -658,12 +1692,14 @@
     // ── Replay ──
 
     function replayStart() {
+        if (isGenerating) return;
         if (pending) cancelPending();
         currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
         updateReplayButtons(); updateLastMoveDisplay();
     }
 
     function replayBack() {
+        if (isGenerating) return;
         if (pending) { cancelPending(); return; }
         if (currentMoveIndex>0) {
             currentMoveIndex--;
@@ -673,6 +1709,7 @@
     }
 
     function replayForward() {
+        if (isGenerating) return;
         if (pending) cancelPending();
         if (currentMoveIndex < gameHistory.length-1) {
             currentMoveIndex++;
@@ -684,6 +1721,7 @@
     }
 
     function replayEnd() {
+        if (isGenerating) return;
         if (pending) cancelPending();
         currentMoveIndex=gameHistory.length-1;
         loadGameState(gameHistory[currentMoveIndex]); clearMessage(); updateReplayButtons();
@@ -694,12 +1732,12 @@
         const b=document.querySelector('button[onmousedown="replayBack()"]');
         const f=document.querySelector('button[onmousedown="replayForward()"]');
         const e=document.querySelector('button[onmousedown="replayEnd()"]');
-        const r=document.getElementById('random-button');
-        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=t.disabled=false; }
         else {
             s.disabled=b.disabled=(currentMoveIndex===0);
             f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
-            r.disabled=false;
+            r.disabled=t.disabled=false;
         }
     }
 
@@ -724,8 +1762,10 @@
     }
 
     // Could a tile made from the disk at (x,y) ever be used in a resolution step?
+    // (Deliberately permissive about tiles in the way: a friendly tile between this one and its target can
+    // itself be used up and become a disk, so only enemy pieces are treated as permanent walls.)
     // Stones never leave the board and never change color, so this can be judged from
-    // permanent facts. A step needs an EMPTY neighbor E of the tile that is an empty corner
+    // permanent facts. A step needs an EMPTY point E that the tile can jump to and that is an empty corner
     // of a naked diagonal, i.e. a 2x2 square holding E, with E's two orthogonal neighbors
     // in that square (P,Q) own-colored and E's diagonal opposite F not own-colored.
     // The tile is useless forever if every such square is already dead for every empty
@@ -734,10 +1774,13 @@
     function tileMayBeUseful(x, y, color) {
         const own = v => v!==null && v%2===color, opp = v => v!==null && v%2!==color;
         for (const [dx,dy] of DIRS) {
-            // every empty point the tile could reach (see ROOK_TILES), up to the first piece or edge
-            for (let step=1; step<=reach(); step++) {
+            // Every empty point the tile might ever jump to: walking over friendly pieces and empty
+            // points up to the first enemy piece or the edge. (Empty points can be filled with
+            // friendly pieces later, so a farther empty point can become the first one.)
+            for (let step=1; step<=SIZE; step++) {
                 const ex=x+dx*step, ey=y+dy*step;
-                if (ex<0||ex>=SIZE||ey<0||ey>=SIZE||board[ex][ey]!==null) break;
+                if (ex<0||ex>=SIZE||ey<0||ey>=SIZE||opp(board[ex][ey])) break;
+                if (board[ex][ey]!==null) continue;
                 for (const sx of [-1,1]) for (const sy of [-1,1]) {
                     const fx=ex+sx, fy=ey+sy;
                     if (fx<0||fx>=SIZE||fy<0||fy>=SIZE) continue;
@@ -768,7 +1811,7 @@
                     while (nakedList(board).length) {
                         const {o, opts} = nextForcedStep(color);
                         const pick = o || opts[Math.floor(Math.random()*opts.length)];
-                        steps.push(Object.assign(rankedStep(board, color, pick), {auto:!!o}));
+                        steps.push(Object.assign(stepOf(pick), {auto:!!o}));
                         applyOpt(board, pick, color);
                     }
                 }
@@ -784,6 +1827,8 @@
     }
 
     // ── Smart bot: alpha-beta search ──
+    // This JavaScript engine is the readable reference and the fallback; the bot normally runs the C port of it
+    // (WebAssembly, see the engine-* blocks above the script).
     // Self-contained (no references to page globals) so the very same source can run on the
     // page and inside a Web Worker. Cells: -1 empty, 0/1 black/white disk, 2/3 black/white tile;
     // a point is x*n+y. A move code m is p + N*k (N = n*n):
@@ -866,8 +1911,8 @@
             }
         }
         // Resolution steps (tile T, empty point E): E is an empty corner of a naked diagonal and
-        // the first piece met from E along a straight line (over empty points, at most `reach`
-        // away) is an own tile. Appended flat as T,E to opts.
+        // T is the first piece met from E along a straight line over friendly DISKS only, and is an own tile
+        // (so T jumps over zero or more friendly disks and lands on E, the first empty point). Appended flat as T,E.
         function resOpts(b, n, reach, col, pairs, opts) {
             opts.length = 0;
             const done = new Set();
@@ -875,12 +1920,12 @@
                 const E = pairs[k];
                 if (b[E] >= 0) continue;
                 const ex = (E/n)|0, ey = E - ex*n;
-                for (let d=0;d<4;d++) for (let s=1;s<=reach;s++) {
+                for (let d=0;d<4;d++) for (let s=1;s<=n;s++) {
                     const tx = ex+DX[d]*s, ty = ey+DY[d]*s;
                     if (tx<0||tx>=n||ty<0||ty>=n) break;
                     const T = tx*n+ty, v = b[T];
-                    if (v === col+2) { const key = T*MAXN+E; if (!done.has(key)) { done.add(key); opts.push(T, E); } break; }
-                    if (v >= 0) break;
+                    if (v < 0 || (v&1) !== col) break;
+                    if (v === col+2) { const key = T*MAXN+E; if (!done.has(key)) { done.add(key); opts.push(T, E); } break; }   // a tile cannot be jumped
                 }
             }
         }
@@ -913,9 +1958,12 @@
         // Could a tile made from the own disk on p ever be used? (Same test as the page's tileMayBeUseful.)
         function tileUseful(b, n, reach, p, col) {
             const x = (p/n)|0, y = p - x*n;
-            for (let d=0;d<4;d++) for (let s=1;s<=reach;s++) {
+            for (let d=0;d<4;d++) for (let s=1;s<=n;s++) {
                 const ex = x+DX[d]*s, ey = y+DY[d]*s;
-                if (ex<0||ex>=n||ey<0||ey>=n||b[ex*n+ey]>=0) break;
+                if (ex<0||ex>=n||ey<0||ey>=n) break;
+                const w = b[ex*n+ey];
+                if (w >= 0 && (w&1) !== col) break;     // enemy piece: cannot be jumped
+                if (w >= 0) continue;                   // friendly piece: jump over it (kept permissive: a tile there may turn into a disk later)
                 for (let sx=-1;sx<=1;sx+=2) for (let sy=-1;sy<=1;sy+=2) {
                     const fx = ex+sx, fy = ey+sy;
                     if (fx<0||fx>=n||fy<0||fy>=n) continue;
@@ -1062,12 +2110,12 @@
         }
         function tileReaches(b, n, E, color) {
             const ex = (E/n)|0, ey = E - ex*n;
-            for (let d=0;d<4;d++) for (let s=1;s<=reachG;s++) {
+            for (let d=0;d<4;d++) for (let s=1;s<=n;s++) {
                 const tx = ex+DX[d]*s, ty = ey+DY[d]*s;
                 if (tx<0||tx>=n||ty<0||ty>=n) break;
                 const v = b[tx*n+ty];
+                if (v < 0 || (v&1) !== color) break;
                 if (v === color+2) return true;
-                if (v >= 0) break;
             }
             return false;
         }
@@ -1388,22 +2436,60 @@
     // the page after a short delay. Any change to the game cancels the search.
     const BOT_THINK_MS = 5000;
     const BOT_SWAP_MAX_SIZE = 9;      // up to this board size the bot judges the pie swap by self-play
-    let botThinking = false, botToken = 0, botWorker = null, botWorkerFailed = false, botEngine = null;
+    let botThinking = false, botToken = 0, botWorker = null, botWorkerFailed = false, botEngine = null, botEngineLogged = false;
 
-    function getBotEngine() { return botEngine || (botEngine = botEngineFactory()); }
+    function getBotEngine() { return botEngine || (botEngine = botMakeJsFacade(botEngineFactory)); }
+
+    // Engine facades: both expose think(n, board, toMove, ms) -> {move (a point, -1 if none), tile, final,
+    // score, depth} and selfPlay(n, board, toMove, ms) -> winner, where board is an Int8Array (-1 empty,
+    // 0/1 disks, 2/3 tiles). `tile` says the move turns the own disk on that point into a tile; `final` is the
+    // board a placement must end on (null if no resolution is needed). They are self-contained so the same
+    // source can run inside the Web Worker.
+    function botMakeJsFacade(F) {
+        const E = F(); let ab = null;
+        const load = (n, b, toMove) => {
+            const S = E.makeState(n); S.b.set(b); S.toMove = toMove;
+            let e = 0; for (let i = 0; i < b.length; i++) if (b[i] < 0) e++;
+            S.empties = e; E.countTiles(S); return S;
+        };
+        return {kind:'js',
+            think(n, b, toMove, ms) {
+                if (!ab) ab = E.createAB({});
+                const S = load(n, b, toMove), r = ab.think(S, ms);
+                if (r.move < 0) return {move:-1};
+                const q = E.describe(S, r.move, r.vars);
+                return {move:q.p, tile:q.tile, final:q.final, score:r.score, depth:r.depth};
+            },
+            selfPlay(n, b, toMove, ms) { return E.selfPlay(load(n, b, toMove), ms); }};
+    }
+    function botMakeWasmFacade(inst) {
+        const ex = inst.exports;
+        const put = (n, b) => new Int8Array(ex.memory.buffer, ex.board_ptr(), n*n).set(b);
+        // self-test before trusting the module: it must return a point on an empty board
+        ex.init(1); put(5, new Int8Array(25).fill(-1));
+        const m0 = ex.think(5, 0, 20, 0);
+        if (!(m0 >= 0 && m0 < 25)) throw new Error('wasm self-test failed');
+        ex.init((Math.random()*4294967296) >>> 0);
+        return {kind:'wasm',
+            think(n, b, toMove, ms) {
+                put(n, b);
+                const m = ex.think(n, toMove, ms, 0);
+                if (m < 0) return {move:-1};
+                const fp = ex.res_final_ptr();
+                return {move:m, tile:!!ex.res_tile(), final: fp ? Array.from(new Int8Array(ex.memory.buffer, fp, n*n)) : null,
+                        score:ex.last_score(), depth:ex.last_depth()};
+            },
+            selfPlay(n, b, toMove, ms) { put(n, b); return ex.self_play(n, toMove, ms); }};
+    }
 
     // Runs inside the worker (and on the page as a fallback): d is a request built by botCall.
     function botHandle(E, d) {
-        const S = E.makeState(d.n);
-        S.b.set(d.b); S.toMove = d.toMove; S.empties = d.empties; S.reach = d.reach; E.countTiles(S);
         if (d.cmd === 'think') {
-            if (!E.ab) E.ab = E.createAB({});
-            const r = E.ab.think(S, d.ms);
-            if (r.move < 0) return {id:d.id, none:true};
-            const q = E.describe(S, r.move, r.vars);
-            return {id:d.id, p:q.p, tile:q.tile, final:q.final, score:r.score, depth:r.depth};
+            const r = E.think(d.n, d.b, d.toMove, d.ms);
+            if (r.move < 0) return {id:d.id, none:true, engine:E.kind};
+            return {id:d.id, p:r.move, tile:r.tile, final:r.final, score:r.score, depth:r.depth, engine:E.kind};
         }
-        return {id:d.id, winner:E.selfPlay(S, d.ms)};
+        return {id:d.id, winner:E.selfPlay(d.n, d.b, d.toMove, d.ms), engine:E.kind};
     }
 
     function killBotWorker() {
@@ -1416,12 +2502,25 @@
         killBotWorker();
     }
 
+    // Worker source: the WebAssembly engine (from the embedded base64 block), with the JavaScript
+    // engine as fallback if the module fails to load or fails its self-test.
+    function botWorkerSource(b64) {
+        return '(function(){const F=(' + botEngineFactory.toString() + ');const mkJs=' + botMakeJsFacade.toString() +
+            ';const mkWasm=' + botMakeWasmFacade.toString() + ';const H=' + botHandle.toString() +
+            ';const B64=' + JSON.stringify(b64 || '') + ';let E=null;' +
+            'const ready=(async function(){try{if(!B64)throw 0;' +
+            'const bin=Uint8Array.from(atob(B64),function(c){return c.charCodeAt(0);});' +
+            'const r=await WebAssembly.instantiate(bin,{env:{now:function(){return performance.now();}}});' +
+            'E=mkWasm(r.instance);}catch(e){E=mkJs(F);}})();' +
+            'onmessage=async function(m){await ready;postMessage(H(E,m.data));};})();';
+    }
+
     function getBotWorker() {
         if (botWorker) return botWorker;
         if (botWorkerFailed || typeof Worker === 'undefined') return null;
         try {
-            const src = '(function(){const E=(' + botEngineFactory.toString() + ')();const H=' + botHandle.toString() +
-                ';onmessage=function(m){postMessage(H(E,m.data));};})();';
+            const el = document.getElementById('engine-wasm-b64');
+            const src = botWorkerSource(el ? el.textContent.replace(/\s+/g, '') : '');
             const url = URL.createObjectURL(new Blob([src], {type:'text/javascript'}));
             return botWorker = new Worker(url);
         } catch (e) { botWorkerFailed = true; return null; }
@@ -1445,16 +2544,22 @@
 
     // The engine's picture of the current game.
     function botState() {
-        const n = SIZE, E = getBotEngine(), S = E.makeState(n);
-        S.empties = 0;
-        for (let x=0;x<n;x++) for (let y=0;y<n;y++) {
-            const v = board[x][y];
-            S.b[x*n+y] = v===null ? -1 : v;
-            if (v===null) S.empties++;
+        const n = SIZE, b = new Int8Array(n*n);
+        for (let x=0;x<n;x++) for (let y=0;y<n;y++) b[x*n+y] = board[x][y]===null ? -1 : board[x][y];
+        return {n, b, toMove:turn};
+    }
+    // Does the side to move have any legal action? (Same test playRandomMove relies on.)
+    function botHasMove() {
+        const color = turn;
+        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) {
+            if (board[x][y]===null) {
+                board[x][y] = color;
+                const ok = !nakedList(board).length || solve(board, color, false) !== null;
+                board[x][y] = null;
+                if (ok) return true;
+            } else if (board[x][y]===color && tileMayBeUseful(x,y,color)) return true;
         }
-        S.toMove = turn;
-        S.reach = reach();
-        return S;
+        return false;
     }
 
     // Play the engine's chosen move through the game's own turn logic, so forced steps are
@@ -1490,7 +2595,7 @@
                         }
                         if (!pick) pick = opts[Math.floor(Math.random()*opts.length)];
                     }
-                    steps.push(Object.assign(rankedStep(board, color, pick), {auto:!!o}));
+                    steps.push(Object.assign(stepOf(pick), {auto:!!o}));
                     applyOpt(board, pick, color);
                 }
             }
@@ -1501,23 +2606,30 @@
         }
     }
 
+    // The fast (WebAssembly) engine is expected; if the JavaScript fallback answered instead, say so.
+    function botEngineWarn(r) {
+        if (r && r.engine === 'js') setMessage('Error: the fast bot failed to load. The slower fallback bot is playing.');
+    }
+
     function startBotSearch() {
-        const S = botState(), E = getBotEngine();
-        if (!E.hasMove(S, S.toMove)) return;
+        const S = botState();
+        if (!botHasMove()) return;
         const token = ++botToken;
         botThinking = true; setMessage('Thinking…');
-        const send = (cmd, ms, cb) => botCall({cmd, ms, n:S.n, b:S.b, toMove:S.toMove, empties:S.empties, reach:S.reach}, token, cb);
+        const send = (cmd, ms, cb) => botCall({cmd, ms, n:S.n, b:S.b, toMove:S.toMove}, token, cb);
         const think = () => send('think', BOT_THINK_MS, r => {
             if (token !== botToken) return;
             botThinking = false; clearMessage();
-            if (r.none) return;
+            if (r.engine && !botEngineLogged) { botEngineLogged = true; console.info('Sutura bot engine:', r.engine); }
+            if (r.none) { botEngineWarn(r); if (isGenerating && generationKind==='bot') stopGeneration(); return; }
             botPlayMove(r);
+            botEngineWarn(r);
         });
         // As White on the first reply: swap if the bot, playing both sides, would win with Black.
         if (currentMoveIndex === 1 && turn === 1 && SIZE <= BOT_SWAP_MAX_SIZE) {
             send('swap', 60, r => {
                 if (token !== botToken) return;
-                if (r.winner === 0) { botThinking = false; clearMessage(); performPieSwap(false, true); }
+                if (r.winner === 0) { botThinking = false; clearMessage(); performPieSwap(isGenerating, true); botEngineWarn(r); }
                 else think();
             });
         } else think();
@@ -1529,6 +2641,8 @@
     }
 
     const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    // Bot game button: popcorn (sit back and watch the bot play itself).
+    const BOTGAME_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg>`;
     const STOP_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`;
 
     function fixSquareButtons() {
@@ -1556,9 +2670,12 @@
     function stopGeneration() {
         if (generationInterval) {
             clearInterval(generationInterval); generationInterval=null; isGenerating=false;
-            const r=document.getElementById('random-button');
+            if (generationKind==='bot') cancelBot();
+            const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
             r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
             r.title=r.dataset.tooltip='Generate random game (R)';
+            t.innerHTML=BOTGAME_SVG; t.setAttribute('onmousedown','generateBotGame()');
+            t.title=t.dataset.tooltip='Generate bot game (T)';
             updateReplayButtons(); renderBoard();
         }
     }
@@ -1568,7 +2685,7 @@
         if (pending) cancelPending();
         cancelBot();
         if (gameOver) resetGame(SIZE);
-        isGenerating=true;
+        isGenerating=true; generationKind='random';
         const r=document.getElementById('random-button');
         r.innerHTML=STOP_SVG;
         r.title=r.dataset.tooltip='Stop generation (R)';
@@ -1580,6 +2697,27 @@
             if (!playRandomMove()) { stopGeneration(); return; }
             if (gameOver) stopGeneration();
         },1);
+    }
+
+    // Like generateRandomGame, but every move is the smart bot's (the same search as the Bot reply button),
+    // playing both colours until the game ends or the button is pressed again.
+    function generateBotGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        if (pending) cancelPending();
+        cancelBot();
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true; generationKind='bot';
+        const t=document.getElementById('bot-game-button');
+        t.innerHTML=STOP_SVG;
+        t.title=t.dataset.tooltip='Stop generation (T)';
+        t.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
+
+        generationInterval=setInterval(()=>{
+            if (gameOver || gameHistory.length > SIZE*SIZE*6) { stopGeneration(); return; }
+            if (botThinking || pending) return;                    // a search is running: wait for its move
+            if (!botHasMove()) { stopGeneration(); return; }
+            startBotSearch();
+        },30);
     }
 
     // ── Save / Load ──
@@ -1596,7 +2734,7 @@
     //   moves are followed by ceil(log2(size*size)) bits giving the board index (x*size+y)
     //   (whether it places a disk or turns a disk into a tile is implied by the board, as in the text format)
     //   tag 1 is followed by the Elias-gamma step count, then per step:
-    //     tile index (posBits), direction (2 bits: n,s,w,e), Elias-gamma rank (1 = nearest, costs 1 bit)
+    //     tile index (posBits), direction (2 bits: n,s,w,e)
     // Move colors are never stored: they follow from the same turn alternation the text-format
     // loader uses, so the decoder reconstructs them deterministically. Automatic steps are not
     // stored either (they are in compact notation already and are replayed on load).
@@ -1663,10 +2801,10 @@
         w.writeBits(moves.length,12);
         for (const mv of moves) {
             if (mv.toLowerCase()==='wswap') { w.writeBits(2,2); continue; }
-            const mm=mv.match(/^[BW]([a-z])(\d+)((?:-[a-z]\d+[nsew]\d*)*)$/);
+            const mm=mv.match(/^[BW]([a-z])(\d+)((?:-[a-z]\d+[nsew])*)$/);
             if (!mm) throw new Error('bad move '+mv);
             const y=mm[1].charCodeAt(0)-97, x=size-parseInt(mm[2]);
-            const steps=[...mm[3].matchAll(/-([a-z])(\d+)([nsew])(\d*)/g)];
+            const steps=[...mm[3].matchAll(/-([a-z])(\d+)([nsew])/g)];
             w.writeBits(steps.length?1:0,2);
             w.writeBits(x*size+y,posBits);
             if (steps.length) {
@@ -1675,7 +2813,6 @@
                     const sy=st[1].charCodeAt(0)-97, sx=size-parseInt(st[2]);
                     w.writeBits(sx*size+sy,posBits);
                     w.writeBits(DIR_LETTERS.indexOf(st[3]),2);
-                    w.writeGamma(st[4]?parseInt(st[4]):1);
                 }
             }
         }
@@ -1700,8 +2837,7 @@
                 for (let k=0;k<n;k++) {
                     const tile=sq(r.readBits(posBits));
                     const dir=DIR_LETTERS[r.readBits(2)];
-                    const rank=r.readGamma();
-                    mv+='-'+tile+dir+(rank>1?rank:'');
+                    mv+='-'+tile+dir;
                 }
             }
             moves.push(mv);
@@ -1787,7 +2923,7 @@
                 const st=saveGameState(); st.turn=1; st.lastWasPieSwap=true; st.notation='WSwap';
                 gameHistory.push(st); currentMoveIndex++; continue;
             }
-            const mm=mv.match(/^([BW])([a-z])(\d+)((?:-[a-z]\d+[nsew]\d*)*)$/);
+            const mm=mv.match(/^([BW])([a-z])(\d+)((?:-[a-z]\d+[nsew])*)$/);
             if (!mm) return fail("Error: Invalid move: "+mv);
             const [,pc,col,row,stepStr]=mm, pl=pc==='B'?0:1;
             if (pl!==tempTurn) return fail("Error: Move out of turn: "+mv);
@@ -1803,9 +2939,9 @@
             } else {
                 if (board[x][y]!==null) return fail("Error: Position occupied: "+mv);
                 board[x][y]=pl;
-                const toks=[...stepStr.matchAll(/-([a-z])(\d+)([nsew])(\d*)/g)].map(m=>{
+                const toks=[...stepStr.matchAll(/-([a-z])(\d+)([nsew])/g)].map(m=>{
                     const [dx,dy]=deltaFromDir(m[3]);
-                    return {tr:ns-parseInt(m[2]), tc:m[1].charCodeAt(0)-97, dx, dy, rank:m[4]?parseInt(m[4]):1};
+                    return {tr:ns-parseInt(m[2]), tc:m[1].charCodeAt(0)-97, dx, dy};
                 });
                 const placed=board.map(r=>[...r]);
                 let res=resolveCompact(pl,toks);                 // compact: automatic steps left out
@@ -1822,7 +2958,7 @@
                 steps.push(...res);
             }
             lastMarks=[[x,y]];
-            for (const s of steps) lastMarks.push([s.tr,s.tc,1],[s.er,s.ec]);
+            for (const s of steps) lastMarks.push(...stepMarks(s));
             tempTurn=tempTurn===0?1:0; turn=tempTurn;
             const st=saveGameState();
             st.notation=buildNotation(pl,isTile?'tile':'place',x,y,steps);
@@ -1921,7 +3057,7 @@
 
     window.addEventListener('keydown',e=>{
         const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
-        const keys=['r','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
+        const keys=['r','t','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
         if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
         else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
         else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
@@ -1929,6 +3065,7 @@
         const bss=document.getElementById('board-size');
         switch(e.key.toLowerCase()) {
             case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 't': isGenerating?stopGeneration():generateBotGame(); break;
             case 'b': toggleBotReply(); break;
             case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
             case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
