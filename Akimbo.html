@@ -31,7 +31,7 @@
         select { cursor:pointer;text-align:center; }
         .replay-controls button:disabled { cursor:not-allowed;opacity:0.5; }
         .stone-icon { width:1em;height:1em;vertical-align:middle;margin-right:0.5em; }
-        #message { font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
+        #message { white-space:pre-line;font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
         #random-button { flex:0 1 auto;min-width:0; }
         #bot-reply-button { flex:0 1 auto;min-width:0;max-width:8em; }
         .sq { padding:0 !important; display:flex !important; align-items:center; justify-content:center; flex-shrink:0; }
@@ -998,6 +998,7 @@ DQALCyALCwsPAQBBgAgLCGVoQQUBAAAA
     function resetGame(newSize) {
         cancelBot();
         SIZE = newSize;
+        lastBotNodes = null;
         board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
         turn = 0; lastMoveX = null; lastMoveY = null;
         gameOver = false; blackWins = false; whiteWins = false;
@@ -1684,6 +1685,8 @@ function botEngineFactory() {
     // the page after a short delay. Any change to the game cancels the search.
     const BOT_THINK_MS = 5000;
     const BOT_SWAP_MAX_SIZE = 9;      // up to this board size the bot judges the pie swap by self-play
+    let lastBotNodes = null;
+    const nodesText = () => lastBotNodes.toLocaleString('en-US') + ' nodes.';
     let botThinking = false, botToken = 0, botWorker = null, botWorkerFailed = false, botEngine = null, botEngineLogged = false;
 
     function getBotEngine() { return botEngine || (botEngine = botMakeJsFacade(botEngineFactory)); }
@@ -1707,7 +1710,7 @@ function botEngineFactory() {
         if (!(m0 >= 0 && m0 < 25)) throw new Error('wasm self-test failed');
         ex.init((Math.random()*4294967296) >>> 0);
         return {kind:'wasm',
-            think(n, b, toMove, ms) { put(n, b); const m = ex.think(n, toMove, ms, 0); return {move:m, score:ex.last_score(), depth:ex.last_depth()}; },
+            think(n, b, toMove, ms) { put(n, b); const m = ex.think(n, toMove, ms, 0); return {move:m, score:ex.last_score(), depth:ex.last_depth(), nodes:ex.last_nodes()}; },
             selfPlay(n, b, toMove, ms) { put(n, b); return ex.self_play(n, toMove, ms); }};
     }
 
@@ -1716,7 +1719,7 @@ function botEngineFactory() {
         if (d.cmd === 'think') {
             const r = E.think(d.n, d.b, d.toMove, d.ms);
             if (r.move < 0) return {id:d.id, none:true, engine:E.kind};
-            return {id:d.id, p:r.move, score:r.score, depth:r.depth, engine:E.kind};
+            return {id:d.id, p:r.move, score:r.score, depth:r.depth, nodes:r.nodes, engine:E.kind};
         }
         return {id:d.id, winner:E.selfPlay(d.n, d.b, d.toMove, d.ms), engine:E.kind};
     }
@@ -1818,15 +1821,23 @@ function botEngineFactory() {
     }
 
     // The fast (WebAssembly) engine is expected; if the JavaScript fallback answered instead, say so.
+    const BOT_FALLBACK_ERR = 'Error: the fast bot failed to load. The slower fallback bot is playing.';
+    let botFallback = false;
+    // text plus the fallback error line (if the fallback engine is in use), so the error never hides the rest
+    function botMsg(text) { return botFallback ? (text ? text + '\n' : '') + BOT_FALLBACK_ERR : text; }
     function botEngineWarn(r) {
-        if (r && r.engine === 'js') setMessage('Error: the fast bot failed to load. The slower fallback bot is playing.');
+        if (r && r.engine) botFallback = r.engine === 'js';
+        const el = document.getElementById('message');
+        if (botFallback && !el.textContent.includes(BOT_FALLBACK_ERR))
+            setMessage(el.textContent ? el.textContent + '\n' + BOT_FALLBACK_ERR : BOT_FALLBACK_ERR);
     }
 
     function startBotSearch() {
         const S = botState();
         if (!botHasMove()) return;
         const token = ++botToken;
-        botThinking = true; setMessage('Thinking…');
+        botThinking = true;
+        setMessage(botMsg((isGenerating && generationKind==='bot' && lastBotNodes !== null ? nodesText() + '\n' : '') + 'Thinking…'));
         const send = (cmd, ms, cb) => botCall({cmd, ms, n:S.n, b:S.b, toMove:S.toMove}, token, cb);
         const think = () => send('think', BOT_THINK_MS, r => {
             if (token !== botToken) return;
@@ -1834,13 +1845,23 @@ function botEngineFactory() {
             if (r.engine && !botEngineLogged) { botEngineLogged = true; console.info('Akimbo bot engine:', r.engine); }
             if (r.none) { botEngineWarn(r); if (isGenerating && generationKind==='bot') stopGeneration(); return; }
             botPlayMove(r.p);
+            if (typeof r.nodes === 'number') {
+                lastBotNodes = r.nodes;
+                // popcorn mode: the next search starts a moment later, so show its "Thinking…" together with the count now
+                const more = isGenerating && generationKind==='bot' && !gameOver;
+                setMessage(botMsg(nodesText() + (more ? '\nThinking…' : '')));
+            }
             botEngineWarn(r);
         });
         // As White on the first reply: swap if the bot, playing both sides, would win with Black.
         if (currentMoveIndex === 1 && turn === 1 && SIZE <= BOT_SWAP_MAX_SIZE) {
             send('swap', 60, r => {
                 if (token !== botToken) return;
-                if (r.winner === 0) { botThinking = false; clearMessage(); performPieSwap(isGenerating, true); botEngineWarn(r); }
+                if (r.winner === 0) {
+                    botThinking = false; clearMessage(); performPieSwap(isGenerating, true);
+                    if (isGenerating && generationKind==='bot' && !gameOver) setMessage(botMsg('Thinking…'));
+                    botEngineWarn(r);
+                }
                 else think();
             });
         } else think();
@@ -1881,7 +1902,7 @@ function botEngineFactory() {
     function stopGeneration() {
         if (generationInterval) {
             clearInterval(generationInterval); generationInterval=null; isGenerating=false;
-            if (generationKind==='bot') cancelBot();
+            if (generationKind==='bot') { cancelBot(); if (lastBotNodes !== null) setMessage(botMsg(nodesText())); }
             const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
             r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
             r.title=r.dataset.tooltip='Generate random game (R)';
@@ -1917,7 +1938,7 @@ function botEngineFactory() {
             updateNakedDiagsAround(x,y);
             for (const [pr,pc] of rmv) updateNakedDiagsAround(pr,pc);
             setLastMoveMarker(x,y);
-            turn=turn===0?1:0; renderBoard();
+            turn=turn===0?1:0; clearMessage(); renderBoard();
             const st=saveGameState();
             st.initialX=x;st.initialY=y;st.lastWasPieSwap=false;
             if (currentMoveIndex<gameHistory.length-1) gameHistory=gameHistory.slice(0,currentMoveIndex+1);
@@ -1933,7 +1954,7 @@ function botEngineFactory() {
         if (isGenerating) { stopGeneration(); return; }
         cancelBot();
         if (gameOver) resetGame(SIZE);
-        isGenerating=true; generationKind='bot';
+        isGenerating=true; generationKind='bot'; lastBotNodes = null;
         const t=document.getElementById('bot-game-button');
         t.innerHTML=STOP_SVG;
         t.title=t.dataset.tooltip='Stop generation (T)';
@@ -1963,7 +1984,7 @@ function botEngineFactory() {
         const st=saveGameState();
         st.turn=1; st.initialX=null; st.initialY=null; st.lastWasPieSwap=true;
         gameHistory.push(st); currentMoveIndex++;
-        renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
+        clearMessage(); renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
         if (!gameOver && !byBot) setTimeout(makeBotReply, 0);
     }
 
