@@ -46,7 +46,7 @@
         <div class="controls-right">
             <div id="last-move-display" style="display:flex;align-items:center;gap:0.5em;">
                 <span id="last-move-text"></span>
-                <button id="copy-move" title="Copy last move" style="display:none;">
+                <button id="copy-move" title="Copy last move (C)" style="display:none;">
                     <svg class="copy-icon" viewBox="0 0 24 24"><path fill="black" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1z"/></svg>
                 </button>
             </div>
@@ -66,21 +66,22 @@
             <button class="sq" onmousedown="replayBack()" title="Previous move" data-tooltip="Previous move"><</button>
             <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
             <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
-            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game" data-tooltip="Generate random game" data-tooltip-alt="Stop generation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
-            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply" data-tooltip="Bot reply is OFF" data-tooltip-alt="Bot reply is ON"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
+            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game (R)" data-tooltip="Generate random game (R)" data-tooltip-alt="Stop generation (R)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-game-button" onmousedown="generateBotGame()" title="Generate bot game (T)" data-tooltip="Generate bot game (T)" data-tooltip-alt="Stop generation (T)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg></button>
+            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply (B)" data-tooltip="Bot reply is OFF (B)" data-tooltip-alt="Bot reply is ON (B)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
             <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
                 <option value="" disabled selected hidden>Save</option>
-                <option value="file">To file</option>
-                <option value="clipboard">To clipboard</option>
-                <option value="link">To link</option>
+                <option value="file">To file (S)</option>
+                <option value="clipboard">To clipboard (X)</option>
+                <option value="link">To link (W)</option>
             </select>
             <select id="load-options" onchange="handleLoad()" data-tooltip="Load game">
                 <option value="" disabled selected hidden>Load</option>
-                <option value="file">From file</option>
-                <option value="clipboard">From clipboard</option>
-                <option value="link">From link</option>
+                <option value="file">From file (A)</option>
+                <option value="clipboard">From clipboard (Z)</option>
+                <option value="link">From link (Q)</option>
             </select>
-            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size">
+            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size (I, O)">
                 <option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
                 <option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option>
                 <option value="9">9×9</option><option value="10">10×10</option><option value="11">11×11</option>
@@ -92,6 +93,433 @@
         </div>
     </div>
 </div>
+
+<script type="text/plain" id="engine-build-notes">
+Puntal bot engine - build notes
+The search is written in C (block "engine-c-source": Akimbo's engine with Puntal's rules) and compiled to
+WebAssembly (block "engine-wasm-b64"). It runs in a Web Worker. If WebAssembly is unavailable the page falls
+back to the JavaScript engine (function botEngine in the main script).
+To change the engine: edit the C source, rebuild, and replace both blocks.
+  zig cc --target=wasm32-freestanding -O3 -nostdlib -mcpu=generic+bulk_memory -Wl,--no-entry \
+    -Wl,--initial-memory=33554432 -Wl,--max-memory=33554432 -Wl,-z,stack-size=262144 -s -rdynamic \
+    -o engine.wasm engine.c
+  base64 -w0 engine.wasm
+</script>
+<script type="text/plain" id="engine-c-source">
+/* Puntal bot engine - Akimbo's search with Puntal's rules, built as freestanding WebAssembly.
+ * A turn is encoded as (p+1) + STRIDE*(k+1): stone point p (-1: none), mason space k (-1: stays). */
+typedef signed char i8;
+typedef unsigned char u8;
+typedef short i16;
+typedef int i32;
+typedef unsigned int u32;
+
+#define EXPORT(name) __attribute__((export_name(name)))
+__attribute__((import_module("env"), import_name("now"))) extern double js_now(void);
+
+#define MAXN 361
+#define MAXS 324
+#define STRIDE 362
+#define INF 99
+#define WIN 100000
+#define MAXM 1500
+#define MAXPLY 64
+#define TT_SIZE (1 << 20)
+#define TT_MASK (TT_SIZE - 1)
+/* tunables */
+static const int P_evalMul = 100, P_tempo = 30, P_ext = 6;
+static const int P_K1 = 8, P_K2 = 10, P_K3 = 14;
+static const int P_nullMove = 1, P_nullR = 2, P_lmr = 1, P_lmrFrom = 3;
+static const int P_maxDepth = 40;
+static const double P_itFactor = 2.0;
+static int P_rand = 1;
+
+
+typedef struct { i32 n, toMove, winner, moves; u32 h1, h2; i32 kings[2]; i8 b[MAXN], ln[MAXS]; } State;
+static inline int imin(int a, int b) { return a < b ? a : b; }
+/* ---------- random numbers / Zobrist keys ---------- */
+static u32 seed_ = 2463534242u;
+static u32 rnd(void) { u32 x = seed_; x ^= x << 13; x ^= x >> 17; x ^= x << 5; seed_ = x; return x; }
+static u32 ZS1[2], ZS2[2];
+static u32 rs_ = 88172645u;
+static double rand01(void) { u32 x = rs_; x ^= x << 13; x ^= x >> 17; x ^= x << 5; rs_ = x; return x / 4294967296.0; }
+
+/* keys: 0,1 = stones; 2 = lines; 3 = masons */
+static u32 Z1[4][2 * MAXN], Z2[4][2 * MAXN];
+static inline void copyState(State *d, const State *s) { *d = *s; }
+static inline void toggle(State *S, int kind, int color, int i) { S->h1 ^= Z1[kind][color * MAXN + i]; S->h2 ^= Z2[kind][color * MAXN + i]; }
+static void hashBoard(State *S) {
+    S->h1 = S->h2 = 0;
+    for (int p = 0; p < S->n * S->n; p++) if (S->b[p] >= 0) toggle(S, S->b[p], 0, p);
+    for (int s = 0; s < (S->n - 1) * (S->n - 1); s++) if (S->ln[s] >= 0) toggle(S, 2, S->ln[s], s);
+    for (int c = 0; c < 2; c++) if (S->kings[c] >= 0) toggle(S, 3, c, S->kings[c]);
+}
+
+/* ---------- Puntal rules (same as the page) ---------- */
+static inline int corner(const State *S, int s) { return s + s / (S->n - 1); }
+static int cross(const State *S, int s) {
+    const i8 *q = S->b + corner(S, s); int n = S->n, a = q[0], b = q[1], c = q[n], d = q[n + 1];
+    return a >= 0 && b >= 0 && c >= 0 && d >= 0 && a != b && a == d && b == c;
+}
+/* crosscut, or naked diagonal of colour col */
+static int held(const State *S, int s, int col) {
+    const i8 *q = S->b + corner(S, s); int n = S->n, a = q[0], b = q[1], c = q[n], d = q[n + 1];
+    return cross(S, s) || (a == col && d == col && b != col && c != col) || (b == col && c == col && a != col && d != col);
+}
+static inline int freeSp(const State *S, int s) { return S->ln[s] < 0 && S->kings[0] != s && S->kings[1] != s; }
+/* may the player to move place at p (-1: no stone) after moving the mason to the empty space k (-1: stays)? */
+static int allowed(State *S, int p, int k) {
+    int me = S->toMove, at = k >= 0 ? k : S->kings[me];
+    if (at < 0) return 1;
+    if (p >= 0) S->b[p] = (i8)me;
+    int ok = held(S, at, me);
+    if (p >= 0) S->b[p] = -1;
+    return ok;
+}
+
+/* ---------- distance fields ---------- */
+static i16 dq[24 * MAXN], dEarly[MAXN];
+static int bfs(const State *S, int color, int side, i16 *out, int early) {
+    static const int DX[8] = {1, -1, 0, 0, 1, 1, -1, -1}, DY[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+    const i8 *b = S->b; int n = S->n, N = n * n, m = n - 1;
+    for (int i = 0; i < N; i++) out[i] = INF;
+    int head = 12 * MAXN, tail = 12 * MAXN;
+    for (int j = 0; j < n; j++) {
+        int e = side ? n - 1 : 0, p = color == 0 ? e * n + j : j * n + e;
+        if (b[p] == color) { out[p] = 0; dq[--head] = (i16)p; }
+        else if (b[p] < 0) { out[p] = 1; dq[tail++] = (i16)p; }
+    }
+    while (head < tail) {
+        int p = dq[head++], d = out[p], x = p / n, y = p - x * n;
+        if (early && (color == 0 ? x : y) == (side ? 0 : n - 1)) return d;
+        for (int k = 0; k < 8; k++) {
+            int u = x + DX[k], v = y + DY[k];
+            if (u < 0 || v < 0 || u >= n || v >= n) continue;
+            int q = u * n + v, w = b[q];
+            if (w >= 0 && w != color) continue;
+            int cost = w == color ? 0 : 1;
+            if (k >= 4) {
+                int sp = imin(x, u) * m + imin(y, v), both = w == color && b[p] == color;
+                if (S->kings[color] == sp || (both && S->ln[sp] == color)) {}
+                else if (both && freeSp(S, sp)) cost = 1;
+                else continue;
+            }
+            if (d + cost < out[q]) { out[q] = (i16)(d + cost); if (cost) dq[tail++] = (i16)q; else dq[--head] = (i16)q; }
+        }
+    }
+    return INF;
+}
+static inline int distTo(const State *S, int color) { return bfs(S, color, 0, dEarly, 1); }
+static int edgeDist(int n, int color, const i16 *f) {
+    int best = INF;
+    for (int j = 0; j < n; j++) { int d = f[color == 0 ? (n - 1) * n + j : j * n + n - 1]; if (d < best) best = d; }
+    return best;
+}
+static void applyMove(State *S, int mv) {
+    int me = S->toMove, p = mv % STRIDE - 1, k = mv / STRIDE - 1;
+    if (k >= 0) {
+        int o = S->kings[me];
+        if (o >= 0) { if (cross(S, o)) { S->ln[o] = (i8)me; toggle(S, 2, me, o); } toggle(S, 3, me, o); }
+        S->kings[me] = k; toggle(S, 3, me, k);
+    }
+    if (p >= 0) { S->b[p] = (i8)me; toggle(S, me, 0, p); }
+    if (S->kings[me] >= 0 && !held(S, S->kings[me], me)) { toggle(S, 3, me, S->kings[me]); S->kings[me] = -1; }
+    S->moves++;
+    if (distTo(S, me) == 0) { S->winner = me; return; }
+    S->toMove = 1 - me;
+}
+
+/* ---------- move generation ---------- */
+static i16 fa[MAXN], fb[MAXN], ga[MAXN], gb[MAXN];
+static int dm_, dO_, dests[MAXS], ndest;
+static double msc[MAXS];
+/* distance fields, and the mason destinations sorted by how useful they look */
+static void fields(const State *S) {
+    int me = S->toMove, n = S->n, N = n * n, empty = 0;
+    bfs(S, me, 0, fa, 0); bfs(S, me, 1, fb, 0); bfs(S, 1 - me, 0, ga, 0); bfs(S, 1 - me, 1, gb, 0);
+    dm_ = edgeDist(n, me, fa); dO_ = edgeDist(n, 1 - me, ga);
+    for (int p = 0; p < N; p++) if (S->b[p] < 0) { empty = 1; break; }
+    ndest = 0;
+    for (int s = 0; s < (n - 1) * (n - 1); s++) {
+        if (!freeSp(S, s)) continue;
+        int t = corner(S, s), c[4] = {t, t + 1, t + n, t + n + 1}, own = 0, other = 0, near = 5;
+        for (int i = 0; i < 4; i++) {
+            int v = S->b[c[i]];
+            if (v == me) { own++; near = imin(near, fa[c[i]] + fb[c[i]] - dm_); }
+            else if (v >= 0) other++;
+        }
+        if (!own && empty) continue;
+        msc[s] = 2 * own + 2 * other + (cross(S, s) ? 6 : 0) - 3 * near;
+        int j = ndest++ - 1;
+        while (j >= 0 && msc[dests[j]] < msc[s]) { dests[j + 1] = dests[j]; j--; }
+        dests[j + 1] = s;
+    }
+}
+static double stoneScore(int n, int p) {
+    int x = p / n, y = p - x * n;
+    double c = (n - 1) / 2.0, ax = x - c, ay = y - c;
+    if (ax < 0) ax = -ax;
+    if (ay < 0) ay = -ay;
+    return -12.0 * imin(fa[p] + fb[p] - 1 - dm_, 5) - 10.0 * imin(ga[p] + gb[p] - 1 - dO_, 5) - 0.4 * (ax + ay);
+}
+/* every stone with the mason staying and with its two best destinations; at the root also
+   every other destination once. If nothing is legal, any stone (the mason is lifted). */
+static int genMoves(State *S, i32 *out, int root) {
+    int N = S->n * S->n, cnt = 0, empty = 0;
+    static u8 seen[MAXS];
+    fields(S);
+    for (int i = 0; i < ndest; i++) seen[dests[i]] = 0;
+    for (int p = 0; p < N; p++) {
+        if (S->b[p] >= 0) continue;
+        empty++;
+        if (allowed(S, p, -1)) out[cnt++] = p + 1;
+        for (int i = 0, found = 0; i < ndest && found < 2; i++)
+            if (allowed(S, p, dests[i])) { out[cnt++] = p + 1 + STRIDE * (dests[i] + 1); seen[dests[i]] = 1; found++; }
+    }
+    if (!empty) {
+        for (int i = 0; i < ndest; i++) if (allowed(S, -1, dests[i])) out[cnt++] = STRIDE * (dests[i] + 1);
+        return cnt;
+    }
+    if (root) for (int i = 0; i < ndest; i++) {
+        int k = dests[i], best = -1; double bs = -1e18;
+        if (seen[k]) continue;
+        for (int p = 0; p < N; p++) if (S->b[p] < 0 && allowed(S, p, k) && stoneScore(S->n, p) > bs) { bs = stoneScore(S->n, p); best = p; }
+        if (best >= 0) out[cnt++] = best + 1 + STRIDE * (k + 1);
+    }
+    if (!cnt) for (int p = 0; p < N; p++) if (S->b[p] < 0) out[cnt++] = p + 1;
+    return cnt;
+}
+/* ---------- alpha-beta search ---------- */
+typedef struct { u32 k1, k2; i32 v; i32 m; i8 d; u8 f; } TTE;
+static TTE tt[TT_SIZE];
+static i16 fa[MAXN], fb[MAXN], ga[MAXN], gb[MAXN];
+
+static State plies[MAXPLY + 1];
+static i32 mvs[MAXPLY + 1][MAXM];
+static double scs[MAXPLY + 1][MAXM];
+static i32 killers[MAXPLY * 2];
+static double hist[2][STRIDE];
+static int sn = 0;                   /* board size of the current search */
+static int nodes = 0, aborted = 0, rootDepth = 0;
+static double deadline = 0;
+static int g_score = 0, g_depth = 0, g_nodes = 0;
+
+static void orderMoves(State *S, int cnt, const i32 *out, double *scr, int ttP, int ply) {
+    fields(S);
+    int k0 = killers[ply * 2], k1 = killers[ply * 2 + 1];
+    const double *h = hist[S->toMove];
+    for (int i = 0; i < cnt; i++) {
+        int mv = out[i], p = mv % STRIDE - 1, k = mv / STRIDE - 1;
+        double s = p >= 0 ? stoneScore(S->n, p) : 0;
+        if (k >= 0) s += p >= 0 ? msc[k] / 2 - 3 : msc[k];
+        if (ply > 0 || !P_rand) s += h[p + 1] * 0.01;
+        if (mv == k0) s += 40; else if (mv == k1) s += 30;
+        if (mv == ttP) s += 1e6;
+        scr[i] = s;
+    }
+}
+
+static int search(int ply, int depth, int alpha, int beta, int nn) {
+    if ((++nodes & 255) == 0 && js_now() > deadline) aborted = 1;
+    if (aborted) return 0;
+    State *S = &plies[ply];
+    int me = S->toMove;
+    if (depth <= 0) {
+        int dm = distTo(S, me), dO = distTo(S, 1 - me);
+        /* threats (someone is a single point from winning) are searched on a little further */
+        if ((dm <= 1 || dO <= 1) && ply < rootDepth + P_ext && ply < MAXPLY - 2) depth = 1;
+        else return (dO - dm) * P_evalMul + P_tempo;
+    }
+
+    u32 k1 = S->h1 ^ ZS1[me], k2 = S->h2 ^ ZS2[me];
+    u32 idx = k1 & TT_MASK;
+    TTE *e = &tt[idx];
+    int ttMove = -1;
+    if (e->k1 == k1 && e->k2 == k2) {
+        ttMove = e->m;
+        if (e->d >= depth) {
+            int v = e->v;
+            if (v > WIN - 1000) v -= ply; else if (v < -WIN + 1000) v += ply;
+            int f = e->f;
+            if (f == 0) return v;
+            if (f == 1 && v >= beta) return v;
+            if (f == 2 && v <= alpha) return v;
+        }
+    }
+
+    /* null move: connection games have no zugzwang, so passing is never better than playing.
+       If even a free move for the opponent leaves us >= beta, we cut. */
+    if (P_nullMove && !nn && depth >= 3 && beta < WIN - 1000 && beta > -WIN + 1000) {
+        int dm = distTo(S, me), dO = distTo(S, 1 - me);
+        if (dm > 1 && dO > 1 && (dO - dm) * P_evalMul + P_tempo >= beta) {
+            State *nc = &plies[ply + 1]; copyState(nc, S); nc->toMove = 1 - me;
+            int v = -search(ply + 1, depth - 1 - P_nullR, -beta, -beta + 1, 1);
+            if (aborted) return 0;
+            if (v >= beta && v < WIN - 1000) return v;
+        }
+    }
+    i32 *out = mvs[ply]; double *scr = scs[ply];
+    int cnt = genMoves(S, out, 0);
+    if (cnt == 0) return 0;
+    orderMoves(S, cnt, out, scr, ttMove, ply);
+    State *child = &plies[ply + 1];
+    int alpha0 = alpha, K = depth == 1 ? P_K1 : depth == 2 ? P_K2 : P_K3;
+    int bestV = -2 * WIN, bestM = -1, tried = 0;
+    for (int i = 0; i < cnt && tried < K; i++) {
+        int bi = i; double bs = scr[i];
+        for (int j = i + 1; j < cnt; j++) if (scr[j] > bs) { bs = scr[j]; bi = j; }
+        if (bi != i) { i32 tp = out[i]; out[i] = out[bi]; out[bi] = tp; double ts = scr[i]; scr[i] = scr[bi]; scr[bi] = ts; }
+        int p = out[i];
+        tried++;
+        copyState(child, S); applyMove(child, p);
+        int v;
+        if (child->winner >= 0) v = WIN - (ply + 1);
+        else if (tried == 1) v = -search(ply + 1, depth - 1, -beta, -alpha, 0);
+        else {
+            /* late moves: null window, reduced when far down the ordering, re-searched if they look good */
+            int red = (P_lmr && depth >= 3 && tried > P_lmrFrom) ? 1 : 0;
+            v = -search(ply + 1, depth - 1 - red, -alpha - 1, -alpha, 0);
+            if (!aborted && v > alpha && red) v = -search(ply + 1, depth - 1, -alpha - 1, -alpha, 0);
+            if (!aborted && v > alpha && v < beta) v = -search(ply + 1, depth - 1, -beta, -alpha, 0);
+        }
+        if (aborted) return 0;
+        if (v > bestV) {
+            bestV = v; bestM = p;
+            if (v > alpha) {
+                alpha = v;
+                if (alpha >= beta) {
+                    if (killers[ply * 2] != p) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = p; }
+                    hist[me][p % STRIDE] += (double)(depth * depth);
+                    break;
+                }
+            }
+        }
+    }
+    int flagT = 0;
+    if (bestV <= alpha0) flagT = 2; else if (bestV >= beta) flagT = 1;
+    int sv = bestV;
+    if (sv > WIN - 1000) sv += ply; else if (sv < -WIN + 1000) sv -= ply;
+    if (e->d <= depth || e->k1 != k1 || e->k2 != k2) {
+        e->k1 = k1; e->k2 = k2; e->v = sv; e->d = (i8)depth; e->f = (u8)flagT; e->m = bestM;
+    }
+    return bestV;
+}
+
+/* Think about root for up to ms. Returns a point (-1 if there is no legal move). */
+static int think_impl(const State *root, double ms, int maxDepth) {
+    int n = root->n, N = n * n;
+    sn = n;
+    for (int i = 0; i < MAXPLY * 2; i++) killers[i] = -1;
+    for (int i = 0; i < STRIDE; i++) { hist[0][i] = 0; hist[1][i] = 0; }
+    State *R = &plies[0]; copyState(R, root); hashBoard(R);
+    double t0 = js_now(); deadline = t0 + ms; nodes = 0; aborted = 0;
+
+    i32 *rootMoves = mvs[MAXPLY];            /* scratch rows not used by the search itself */
+    static i32 ordered[MAXM], idxs[MAXM];
+    static double jit[MAXM];
+    int rcnt = genMoves(R, rootMoves, 1);
+    double *scr = scs[0];
+    int bmove = -1, bscore = 0, bdepth = 0;
+    g_score = 0; g_depth = 0; g_nodes = 0;
+    if (rcnt == 0) return -1;
+    /* tiny random jitter per root move: only decides between exactly equal scores (mirror images etc.) */
+    for (int i = 0; i < rcnt; i++) jit[i] = P_rand ? rand01() * 0.001 : 0.0;
+    orderMoves(R, rcnt, rootMoves, scr, -1, 0);
+    for (int i = 0; i < rcnt; i++) scr[i] += jit[i];
+    int b0 = 0;
+    for (int i = 1; i < rcnt; i++) if (scr[i] > scr[b0]) b0 = i;
+    bmove = rootMoves[b0];                    /* fallback if time runs out immediately */
+    if (rcnt == 1) return bmove;
+
+    for (int depth = 1; depth <= maxDepth; depth++) {
+        rootDepth = depth;
+        double it0 = js_now();
+        orderMoves(R, rcnt, rootMoves, scr, bdepth > 0 ? bmove : -1, 0);
+        for (int i = 0; i < rcnt; i++) scr[i] += jit[i];
+        /* stable sort by score, best first */
+        for (int i = 0; i < rcnt; i++) {
+            int key = i, j = i - 1;
+            while (j >= 0 && scr[idxs[j]] < scr[key]) { idxs[j + 1] = idxs[j]; j--; }
+            idxs[j + 1] = key;
+        }
+        for (int i = 0; i < rcnt; i++) ordered[i] = rootMoves[idxs[i]];
+        int alpha = -2 * WIN, beta = 2 * WIN, bestV = -2 * WIN, bestM = -1;
+        State *child = &plies[1];
+        for (int i = 0; i < rcnt; i++) {
+            int m = ordered[i];
+            copyState(child, R); applyMove(child, m);
+            int v;
+            if (child->winner >= 0) v = WIN - 1;
+            else if (bestM < 0) v = -search(1, depth - 1, -beta, -alpha, 0);
+            else {
+                v = -search(1, depth - 1, -alpha - 1, -alpha, 0);
+                if (!aborted && v > alpha) v = -search(1, depth - 1, -beta, -alpha, 0);
+            }
+            if (aborted) break;
+            if (v > bestV) { bestV = v; bestM = m; if (v > alpha) alpha = v; }
+            if (v >= WIN - 1) break;
+        }
+        if (aborted) break;
+        bmove = bestM; bscore = bestV; bdepth = depth;
+        double lastIter = js_now() - it0;
+        if (bestV >= WIN - 100 || bestV <= -WIN + 100) break;     /* decided */
+        if (js_now() + lastIter * P_itFactor > deadline) break;
+    }
+    g_score = bscore; g_depth = bdepth; g_nodes = nodes;
+    return bmove;
+}
+
+/* ---------- exported interface ---------- */
+static i8 g_board[MAXN], g_lines[MAXS];
+static int g_kings[2];
+static State gS;
+static void loadState(int n, int toMove, State *S) {
+    S->n = n; S->toMove = toMove; S->winner = -1; S->moves = 0;
+    S->kings[0] = g_kings[0]; S->kings[1] = g_kings[1];
+    __builtin_memcpy(S->b, g_board, (unsigned)(n * n));
+    __builtin_memcpy(S->ln, g_lines, (unsigned)((n - 1) * (n - 1)));
+    hashBoard(S);
+}
+EXPORT("init") void init(u32 seed) {
+    seed_ = seed ? seed : 2463534242u;
+    rs_ = rnd() | 1;
+    for (int a = 0; a < 4; a++) for (int i = 0; i < 2 * MAXN; i++) { Z1[a][i] = rnd(); Z2[a][i] = rnd(); }
+    for (int i = 0; i < 2; i++) { ZS1[i] = rnd(); ZS2[i] = rnd(); }
+    for (int i = 0; i < TT_SIZE; i++) { tt[i].k1 = 0; tt[i].k2 = 0; tt[i].v = 0; tt[i].m = -1; tt[i].d = -1; tt[i].f = 0; }
+}
+EXPORT("board_ptr") i8 *board_ptr(void) { return g_board; }
+EXPORT("lines_ptr") i8 *lines_ptr(void) { return g_lines; }
+EXPORT("set_kings") void set_kings(int a, int b) { g_kings[0] = a; g_kings[1] = b; }
+EXPORT("set_rand") void set_rand(int f) { P_rand = f; }
+EXPORT("last_depth") int last_depth(void) { return g_depth; }
+EXPORT("think") int think(int n, int toMove, double ms, int maxDepth) {
+    loadState(n, toMove, &gS);
+    return think_impl(&gS, ms, maxDepth > 0 ? maxDepth : P_maxDepth);
+}
+EXPORT("self_play") int self_play(int n, int toMove, double ms) {
+    static State S;
+    loadState(n, toMove, &S);
+    while (S.winner < 0 && S.moves < n * n * 2) {
+        int m = think_impl(&S, ms, P_maxDepth);
+        if (m < 0) break;
+        applyMove(&S, m);
+    }
+    return S.winner < 0 ? 2 : S.winner;
+}
+/* for testing against the page's rules: plays one turn on the input buffers */
+EXPORT("apply_move") int apply_move(int n, int toMove, int mv) {
+    loadState(n, toMove, &gS);
+    applyMove(&gS, mv);
+    __builtin_memcpy(g_board, gS.b, (unsigned)(n * n));
+    __builtin_memcpy(g_lines, gS.ln, (unsigned)((n - 1) * (n - 1)));
+    g_kings[0] = gS.kings[0]; g_kings[1] = gS.kings[1];
+    return gS.winner;
+}
+EXPORT("king") int king(int c) { return g_kings[c]; }
+</script>
+<script type="text/plain" id="engine-wasm-b64">
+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FIBBqLAAAIg1HDQAgBCAQQQF0Ig1BgOLdigBqLgEAIAdrIA1B4OfdigBqLgEAaiINIAQgDUgbIQQgBkEBaiEGDAELIAwgBkVxDQEgCCANQX9KaiEICyAFIA9qIAJqIg0gDmoiD0EBai0AACEQIA0tAAAhDiAPLQAAIQ8gDS0AASENQQAgC0EBaiIRNgLk192KACACQQN0IARBfWwgCCAGakEBdGpBAEEAQQBBAEEGIA1B/wFxIgQgD0H/AXFHGyAOQf8BcSIGIBBB/wFxRxsgBiAERhsgDiANciAPIBBycsBBAEgbarciEjkDgPndigACQCALQQFIDQAgC0ECdEHs192KAGohBANAIAQoAgAiBkEDdEGA+d2KAGorAwAgEmNFDQEgBEEEaiAGNgIAIARBfGohBCALQX9qIgtBAWpBAUsNAAtBACELCyALQQJ0QfDX3YoAaiACNgIAIBEhCwsgAkEBaiICIAlHDQALCwsLVwIAQYCAEAtAAQAAAP////8AAAAAAAAAAAEAAAABAAAA//////////8AAAAAAAAAAAEAAAD/////AQAAAP////8BAAAA/////wBBwIAQCwhlaEEFAQAAAA==
+</script>
 
 <script>
     let SIZE = parseInt(document.getElementById('board-size').value);
@@ -167,6 +595,8 @@
             board[x][y] = player;
             setLastMoveMarker(x, y);
         } else clearLastMoveMarker();
+        const m = kings[player];
+        if (m && !masonSupported(m[0], m[1], player)) kings[player] = null;
         turn = turn === 0 ? 1 : 0;
         const state = saveGameState();
         state.initialX = x; state.initialY = y; state.lastWasPieSwap = false;
@@ -184,16 +614,48 @@
         return valid;
     }
 
-    // A space can still become a crosscut if its stones so far fit one of the two
-    // alternating patterns (stones are never removed, so otherwise it never can).
-    function canBecomeCrosscut(r, c) {
-        const corners = [board[r][c], board[r][c+1], board[r+1][c], board[r+1][c+1]]; // TL TR BL BR
-        return [[0, 1, 1, 0], [1, 0, 0, 1]].some(p => corners.every((v, i) => v === null || v === p[i]));
+    // A naked diagonal of `color`: two stones of that color on one diagonal of the space,
+    // with no stone of that color on either of the other two corners (each of those may be
+    // empty or hold an opposing stone).
+    function isNakedDiagonal(r, c, color) {
+        const a = board[r][c], b = board[r][c+1], cv = board[r+1][c], d = board[r+1][c+1];
+        return (a === color && d === color && b !== color && cv !== color) ||
+               (b === color && cv === color && a !== color && d !== color);
     }
 
-    // A mason may move only to an empty space that can still become a crosscut.
+    // At the end of its owner's turn a mason must stand on one of these.
+    function masonSupported(r, c, color) {
+        return isCrosscut(r, c) || isNakedDiagonal(r, c, color);
+    }
+
+    // Would this turn (optional mason move to kd, then stone at (x,y); x === null when
+    // there is no stone) leave the player's mason supported?  A mason that is still off
+    // the board is exempt.
+    function turnAllowed(x, y, kd, color) {
+        if (kd && !spaceEmpty(kd[0], kd[1])) return false;
+        const k = kd || kings[color];
+        if (!k) return true;
+        if (x !== null) board[x][y] = color; // temporarily place the stone
+        const ok = masonSupported(k[0], k[1], color);
+        if (x !== null) board[x][y] = null;
+        return ok;
+    }
+
+    // Is there any turn that keeps the mason supported?  If there is none (and a stone
+    // can still be placed), any stone may be played and the mason leaves the board.
+    function legalTurnExists(color) {
+        const spaces = emptySpaces();
+        return emptyPoints().some(([x, y]) =>
+            turnAllowed(x, y, null, color) || spaces.some(kd => turnAllowed(x, y, kd, color)));
+    }
+
+    // A mason may move to an empty space if some stone placement this turn (or none, on
+    // a full board) leaves that space supporting it.
     function kingMoveAllowed(r, c) {
-        return spaceEmpty(r, c) && canBecomeCrosscut(r, c);
+        if (!spaceEmpty(r, c)) return false;
+        const pts = emptyPoints();
+        if (!pts.length) return turnAllowed(null, null, [r, c], turn);
+        return pts.some(([x, y]) => turnAllowed(x, y, [r, c], turn));
     }
 
     function legalKingSpaces() {
@@ -208,31 +670,31 @@
     }
 
     // Bot move heuristic (used by the bot and the random-game generator for the player to move):
-    //  - The stone always comes first: it is a uniformly random empty point, and nothing about
-    //    the mason can change that choice.
-    //  - Then the mason: it moves if it stands on a space that can no longer become a
-    //    crosscut ("dead"), otherwise with 30% probability.  The destination is a random legal
-    //    space that can still become a crosscut after the chosen stone is placed (mason moves
-    //    precede the stone).  If there is no such space, the mason stays put; in particular a
-    //    dead mason only moves if the chosen stone leaves it a destination.
+    //  - The stone is a uniformly random empty point among those that allow a legal turn.
+    //  - Then the mason: it moves if it cannot legally stay, otherwise with 30%
+    //    probability, to a random space that supports it once the stone is placed.
+    //  - If no legal turn exists, the stone is random and commitMove lifts the mason.
     //  - On a full board there is no stone and the (mandatory) mason move goes to a random
     //    legal space.
     // Returns {x, y, kd} (x, y null when there is no stone to place) or null if no move exists.
     function botChooseMove() {
         const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-        const spaces = legalKingSpaces();
         const pts = emptyPoints();
-        if (pts.length === 0) return spaces.length ? { x: null, y: null, kd: pick(spaces) } : null;
-
-        const [x, y] = pick(pts);
-        const k = kings[turn];
-        const dead = !!(k && !canBecomeCrosscut(k[0], k[1]));
-        if (dead || Math.random() < 0.3) {
-            board[x][y] = turn; // temporarily place the stone
-            const good = spaces.filter(([r, c]) => canBecomeCrosscut(r, c));
-            board[x][y] = null;
-            if (good.length) return { x, y, kd: pick(good) };
+        if (pts.length === 0) {
+            const spaces = legalKingSpaces();
+            return spaces.length ? { x: null, y: null, kd: pick(spaces) } : null;
         }
+
+        const spaces = emptySpaces();
+        const untried = pts.slice();
+        while (untried.length) {
+            const [x, y] = untried.splice(Math.floor(Math.random() * untried.length), 1)[0];
+            const stay = turnAllowed(x, y, null, turn);
+            const good = spaces.filter(kd => turnAllowed(x, y, kd, turn));
+            if (good.length && (!stay || Math.random() < 0.3)) return { x, y, kd: pick(good) };
+            if (stay) return { x, y, kd: null };
+        }
+        const [x, y] = pick(pts);
         return { x, y, kd: null };
     }
 
@@ -331,6 +793,7 @@
     }
 
     function loadGameState(state) {
+        cancelBot();
         board = state.board.map(r=>[...r]);
         lines = state.lines.map(l=>[...l]);
         kings = state.kings.map(k=>k?[...k]:null);
@@ -341,6 +804,7 @@
     }
 
     function resetGame(newSize) {
+        cancelBot();
         SIZE = newSize;
         board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
         lines = []; kings = [null, null]; pendingKing = null;
@@ -527,6 +991,7 @@
     let lastMasonClickTime = -Infinity;
 
     function spaceClick(r, c) {
+        if (botThinking) return;
         if (gameOver) { setMessage("Game is over!"); return; }
         if (isGenerating) return;
         // Cool-off: ignore a mason click arriving right after the previous one, so a quick
@@ -536,7 +1001,7 @@
         lastMasonClickTime = now;
         if (pendingKing && pendingKing[0] === r && pendingKing[1] === c) { cancelPending(); return; }
         if (!spaceEmpty(r, c)) { setMessage("That space is not empty."); return; }
-        if (!kingMoveAllowed(r, c)) { setMessage("A mason can't move to a space that can no longer become a crosscut."); return; }
+        if (!kingMoveAllowed(r, c)) { setMessage("A mason must end the turn on a crosscut or a naked diagonal of its color."); return; }
         if (boardFull()) {
             // No stone can be placed: the king move is the whole turn
             pendingKing = null;
@@ -551,6 +1016,7 @@
     }
 
     function play(x, y) {
+        if (botThinking) return;
         if (gameOver) { setMessage("Game is over!"); return; }
 
         if (board[x][y] !== null) {
@@ -561,20 +1027,28 @@
 
         clearMessage();
         const kd = pendingKing;
+        if (!turnAllowed(x, y, kd, turn) && (kd || legalTurnExists(turn))) {
+            setMessage("Your mason must end the turn on a crosscut or a naked diagonal of your color.");
+            return;
+        }
         pendingKing = null;
+        const player = turn, hadMason = !!(kd || kings[player]);
         commitMove(x, y, kd);
+        if (hadMason && !kings[player]) setMessage("No legal turn could keep your mason: it left the board.");
         afterMove();
     }
 
     // ── Replay ──
 
     function replayStart() {
+        if (isGenerating) return;
         cancelPending();
         currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
         updateReplayButtons(); updateLastMoveDisplay();
     }
 
     function replayBack() {
+        if (isGenerating) return;
         cancelPending();
         if (currentMoveIndex>0) {
             currentMoveIndex--;
@@ -584,6 +1058,7 @@
     }
 
     function replayForward() {
+        if (isGenerating) return;
         cancelPending();
         if (currentMoveIndex < gameHistory.length-1) {
             currentMoveIndex++;
@@ -595,6 +1070,7 @@
     }
 
     function replayEnd() {
+        if (isGenerating) return;
         cancelPending();
         currentMoveIndex=gameHistory.length-1;
         loadGameState(gameHistory[currentMoveIndex]); clearMessage(); updateReplayButtons();
@@ -605,12 +1081,12 @@
         const b=document.querySelector('button[onmousedown="replayBack()"]');
         const f=document.querySelector('button[onmousedown="replayForward()"]');
         const e=document.querySelector('button[onmousedown="replayEnd()"]');
-        const r=document.getElementById('random-button');
-        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=t.disabled=false; }
         else {
             s.disabled=b.disabled=(currentMoveIndex===0);
             f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
-            r.disabled=false;
+            r.disabled=t.disabled=false;
         }
     }
 
@@ -625,6 +1101,274 @@
         adjustHeaderLayout();
     }
 
+    // ── Smart bot ──
+    // Self-contained (it is also the Web Worker's source): iterative-deepening alpha-beta over
+    // stone + mason turns, with the same rules as the page and a shortest-path evaluation.
+    function botEngine(req) {
+        const n=req.n, m=n-1, N=n*n, WIN=1e5;
+        let deadline=Infinity, out=false;
+        const corners=Array.from({length:m*m},(_,s)=>{const t=(s/m|0)*n+s%m; return [t,t+1,t+n,t+n+1];});
+        const cross=(S,s)=>{const [a,b,c,d]=corners[s].map(i=>S.b[i]); return a>=0&&b>=0&&c>=0&&d>=0&&a!==b&&a===d&&b===c;};
+        const held=(S,s,c)=>{const [a,b,d,e]=corners[s].map(i=>S.b[i]); return cross(S,s)||(a===c&&e===c&&b!==c&&d!==c)||(b===c&&d===c&&a!==c&&e!==c);};
+        const free=(S,s)=>S.lines[s]<0&&S.kings[0]!==s&&S.kings[1]!==s;
+        function allowed(S,p,k) {
+            const me=S.me, at=k>=0?k:S.kings[me];
+            if (at<0) return true;
+            if (p>=0) S.b[p]=me;
+            const ok=held(S,at,me);
+            if (p>=0) S.b[p]=-1;
+            return ok;
+        }
+        function apply(S,mv) {
+            const me=S.me, T={b:S.b.slice(),lines:S.lines.slice(),kings:S.kings.slice(),me:1-me};
+            if (mv.k>=0) { const o=T.kings[me]; if (o>=0&&cross(T,o)) T.lines[o]=me; T.kings[me]=mv.k; }
+            if (mv.p>=0) T.b[mv.p]=me;
+            if (T.kings[me]>=0&&!held(T,T.kings[me],me)) T.kings[me]=-1;
+            return T;
+        }
+        // 0-1 distance from one edge of colour c: own stones cost 0, empty points 1.
+        function field(S,c,side) {
+            const d=new Array(N).fill(99), q=[], next=[];
+            const relax=(i,v)=>{ if (v<d[i]) { d[i]=v; (v===cur?q:next).push(i); } };
+            let cur=0;
+            for (let j=0;j<n;j++) {
+                const e=side?n-1:0, i=c===0?e*n+j:j*n+e;
+                if (S.b[i]===c) relax(i,0); else if (S.b[i]<0) relax(i,1);
+            }
+            while (q.length||next.length) {
+                if (!q.length) { cur++; q.push(...next.splice(0)); }
+                const i=q.pop(), x=i/n|0, y=i%n;
+                if (d[i]!==cur) continue;
+                for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+                    const u=x+dx, v=y+dy;
+                    if (u<0||v<0||u>=n||v>=n) continue;
+                    const j=u*n+v, w=S.b[j];
+                    if (w>=0&&w!==c) continue;
+                    let cost=w===c?0:1;
+                    if (dx&&dy) {
+                        const sp=Math.min(x,u)*m+Math.min(y,v), both=w===c&&S.b[i]===c;
+                        if (S.kings[c]===sp||(both&&S.lines[sp]===c)) {}
+                        else if (both&&free(S,sp)) cost=1;
+                        else continue;
+                    }
+                    relax(j,cur+cost);
+                }
+            }
+            return d;
+        }
+        const far=(f,c)=>{let b=99; for (let j=0;j<n;j++) b=Math.min(b,f[c===0?(n-1)*n+j:j*n+n-1]); return b;};
+        const dist=(S,c)=>far(field(S,c,0),c);
+
+        // Ordered turns.  width = how many stones to try; jit (root only) breaks exact ties.
+        function moves(S,width,jit) {
+            const me=S.me, opp=1-me;
+            const a=field(S,me,0), b=field(S,me,1), c=field(S,opp,0), d=field(S,opp,1);
+            const dm=far(a,me), dO=far(c,opp), h=(n-1)/2;
+            const rnd=()=>jit?Math.random()*0.001:0;
+            const stones=[];
+            for (let p=0;p<N;p++) if (S.b[p]<0)
+                stones.push({p,s:-12*Math.min(a[p]+b[p]-1-dm,5)-10*Math.min(c[p]+d[p]-1-dO,5)-0.4*(Math.abs((p/n|0)-h)+Math.abs(p%n-h))+rnd()});
+            stones.sort((u,v)=>v.s-u.s);
+            const dests=[];
+            for (let k=0;k<m*m;k++) {
+                if (!free(S,k)) continue;
+                let own=0, other=0, near=5;
+                for (const i of corners[k]) {
+                    if (S.b[i]===me) { own++; near=Math.min(near,a[i]+b[i]-dm); }
+                    else if (S.b[i]===opp) other++;
+                }
+                if (own||!stones.length) dests.push({k,s:2*own+2*other+(cross(S,k)?6:0)-3*near+rnd()});
+            }
+            dests.sort((u,v)=>v.s-u.s);
+            if (!stones.length) return dests.filter(e=>allowed(S,-1,e.k)).map(e=>({p:-1,k:e.k}));
+            const list=[], seen=new Set();
+            let used=0;
+            for (const {p,s} of stones) {
+                if (used>=width) break;
+                const before=list.length;
+                if (allowed(S,p,-1)) list.push({p,k:-1,s});
+                let found=0;
+                for (const e of dests) {
+                    if (!allowed(S,p,e.k)) continue;
+                    list.push({p,k:e.k,s:s+e.s/2-3}); seen.add(e.k);
+                    if (++found===2) break;
+                }
+                if (list.length>before) used++;
+            }
+            if (jit) for (const e of dests) { // the root considers every mason destination
+                if (seen.has(e.k)) continue;
+                const st=stones.find(t=>allowed(S,t.p,e.k));
+                if (st) list.push({p:st.p,k:e.k,s:st.s+e.s/2-3});
+            }
+            if (!list.length) return [{p:stones[0].p,k:-1}]; // no legal turn: the mason is lifted
+            return list.sort((u,v)=>v.s-u.s);
+        }
+        function search(S,depth,alpha,beta,ply) {
+            if (Date.now()>deadline) out=true;
+            if (out) return 0;
+            if (dist(S,1-S.me)===0) return ply-WIN;
+            if (depth<=0) return 100*(dist(S,1-S.me)-dist(S,S.me))+30;
+            let best=-Infinity;
+            for (const mv of moves(S,depth>1?8:6).slice(0,depth>1?14:10)) {
+                const v=-search(apply(S,mv),depth-1,-beta,-alpha,ply+1);
+                if (v>best) best=v;
+                if (v>alpha) alpha=v;
+                if (alpha>=beta||out) break;
+            }
+            return best===-Infinity?0:best;
+        }
+        function think(S,ms,maxDepth) {
+            const root=moves(S,N,true);
+            if (!root.length) return null;
+            let best=root[0];
+            deadline=Date.now()+ms; out=false;
+            for (let depth=1;depth<=maxDepth&&!out;depth++) {
+                let alpha=-Infinity, top=null;
+                for (const mv of [best,...root.filter(x=>x!==best)]) {
+                    const v=-search(apply(S,mv),depth-1,-Infinity,-alpha,1);
+                    if (out) break;
+                    if (v>alpha) { alpha=v; top=mv; } // strict: ties keep the randomised order
+                }
+                if (top) best=top;
+                if (Math.abs(alpha)>WIN-100) break;
+            }
+            return best;
+        }
+        let S={b:req.b,lines:req.lines,kings:req.kings,me:req.me};
+        if (req.cmd==='think') return {mv:think(S,req.ms,40)};
+        // 'swap': play the position out quickly and report the winner
+        for (let i=0;i<N*2;i++) {
+            const mv=think(S,req.ms,1);
+            if (!mv) break;
+            const mover=S.me; S=apply(S,mv);
+            if (dist(S,mover)===0) return {winner:mover};
+        }
+        return {winner:2};
+    }
+
+    const BOT_THINK_MS = 5000, BOT_SWAP_MAX_SIZE = 9;
+    let botThinking = false, botToken = 0, botWorker = null, generationKind = null;
+
+    function killBotWorker() {
+        if (botWorker) { try { botWorker.terminate(); } catch (e) {} botWorker = null; }
+    }
+
+    function cancelBot() {
+        botToken++;
+        if (botThinking) { botThinking = false; clearMessage(); }
+        killBotWorker();
+    }
+
+    function botWasmRun(ex, req) {
+        new Int8Array(ex.memory.buffer, ex.board_ptr(), req.b.length).set(req.b);
+        new Int8Array(ex.memory.buffer, ex.lines_ptr(), req.lines.length).set(req.lines);
+        ex.set_kings(req.kings[0], req.kings[1]);
+        if (req.cmd !== 'think') return { winner: ex.self_play(req.n, req.me, req.ms), engine: 'wasm' };
+        const m = ex.think(req.n, req.me, req.ms, 40);
+        return { mv: m < 0 ? null : { p: m % 362 - 1, k: Math.floor(m / 362) - 1 }, depth: ex.last_depth(), engine: 'wasm' };
+    }
+
+    // The WebAssembly engine, or the JavaScript one if it cannot be loaded or fails.
+    async function botHandle(req, b64) {
+        if (botHandle.wasm === undefined) {
+            try {
+                const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+                const { instance } = await WebAssembly.instantiate(bytes, { env: { now: () => performance.now() } });
+                instance.exports.init(Math.random() * 4294967296 >>> 0);
+                botHandle.wasm = instance.exports;
+            } catch (e) { botHandle.wasm = null; }
+        }
+        if (botHandle.wasm) try { return botWasmRun(botHandle.wasm, req); } catch (e) { botHandle.wasm = null; }
+        return { ...botEngine(req), engine: 'js' };
+    }
+
+    let botEngineLogged = false;
+    function botEngineWarn(r) {
+        if (r && r.engine === 'js') setMessage('Error: the fast bot failed to load. The slower fallback bot is playing.');
+    }
+
+    // Run the engine in a Web Worker, or on the page if workers are unavailable.
+    function botCall(req, done) {
+        const token = botToken;
+        const b64 = document.getElementById('engine-wasm-b64').textContent.trim();
+        const local = () => setTimeout(async () => {
+            if (token !== botToken) return;
+            const r = await botHandle(req, b64);
+            if (token === botToken) done(r);
+        }, 40);
+        try {
+            if (!botWorker) botWorker = new Worker(URL.createObjectURL(new Blob(
+                [[botEngine, botWasmRun, botHandle].map(String).concat(
+                    `onmessage=async e=>postMessage(await botHandle(e.data,'${b64}'))`).join(';\n')],
+                { type: 'text/javascript' })));
+            let settled = false;
+            const fail = () => { if (settled || token !== botToken) return; settled = true; clearTimeout(timer); killBotWorker(); local(); };
+            const timer = setTimeout(fail, req.ms * 4 + 8000);
+            botWorker.onmessage = e => { if (token !== botToken || settled) return; settled = true; clearTimeout(timer); done(e.data); };
+            botWorker.onerror = fail;
+            botWorker.postMessage(req);
+        } catch (e) { local(); }
+    }
+
+    function botHasMove() { return !boardFull() || legalKingSpaces().length > 0; }
+
+    function startBotSearch() {
+        if (!botHasMove()) return;
+        const b = board.flat().map(v => v === null ? -1 : v);
+        const spaces = Array((SIZE-1)*(SIZE-1)).fill(-1);
+        for (const l of lines) spaces[Math.min(l[0],l[2])*(SIZE-1)+Math.min(l[1],l[3])] = l[4];
+        const req = { n:SIZE, b, lines:spaces, me:turn, kings:kings.map(k => k ? k[0]*(SIZE-1)+k[1] : -1) };
+        botToken++; botThinking = true; setMessage('Thinking…');
+        const think = () => botCall({ ...req, cmd:'think', ms:BOT_THINK_MS }, r => {
+            botThinking = false; clearMessage();
+            if (!botEngineLogged) { botEngineLogged = true; console.info('Puntal bot engine:', r.engine); }
+            if (r.mv) botPlayMove(r.mv); else stopGeneration();
+            botEngineWarn(r);
+        });
+        // White's first reply: swap if the engine, playing both sides, wins with Black.
+        if (currentMoveIndex === 1 && turn === 1 && SIZE <= BOT_SWAP_MAX_SIZE) {
+            botCall({ ...req, cmd:'swap', ms:60 }, r => {
+                if (r.winner !== 0) { think(); return; }
+                botThinking = false;
+                clearMessage();
+                performPieSwap(isGenerating, true);
+                botEngineWarn(r);
+            });
+        } else think();
+    }
+
+    function botPlayMove(mv) {
+        let x = mv.p < 0 ? null : Math.floor(mv.p / SIZE), y = mv.p < 0 ? null : mv.p % SIZE;
+        let kd = mv.k < 0 ? null : [Math.floor(mv.k / (SIZE-1)), mv.k % (SIZE-1)];
+        if (!turnAllowed(x, y, kd, turn) && (kd || legalTurnExists(turn))) {
+            const r = botChooseMove();
+            if (!r) return;
+            ({ x, y, kd } = r);
+        }
+        commitMove(x, y, kd);
+        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+    }
+
+    const BOTGAME_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg>`;
+
+    function generateBotGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        cancelPending(); cancelBot();
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true; generationKind='bot';
+        const t=document.getElementById('bot-game-button');
+        t.innerHTML=STOP_SVG;
+        t.title=t.dataset.tooltip='Stop generation (T)';
+        t.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
+
+        generationInterval=setInterval(()=>{
+            if (gameOver || gameHistory.length > SIZE*SIZE*6) { stopGeneration(); return; }
+            if (botThinking) return;                    // a search is running: wait for its move
+            if (!botHasMove()) { stopGeneration(); return; }
+            startBotSearch();
+        },30);
+    }
+
     // ── Random game ──
 
     const BOT_ON_SVG  = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><rect x="7" y="7" width="3.5" height="3.5" rx="0.5"/><rect x="13.5" y="7" width="3.5" height="3.5" rx="0.5"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`;
@@ -634,17 +1378,13 @@
         botReply = !botReply;
         const btn = document.getElementById('bot-reply-button');
         btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
-        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
-        if (botReply) setTimeout(makeBotReply, 0);
+        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON (B)' : 'Bot reply is OFF (B)';
+        if (botReply) setTimeout(makeBotReply, 0); else cancelBot();
     }
 
     function makeBotReply() {
-        if (!botReply || gameOver || isGenerating || pendingKing) return;
-        const mv = botChooseMove();
-        if (!mv) return;
-        commitMove(mv.x, mv.y, mv.kd);
-        renderBoard(); updateStatus();
-        updateReplayButtons(); updateLastMoveDisplay();
+        if (!botReply || gameOver || isGenerating || pendingKing || botThinking) return;
+        startBotSearch();
     }
 
     const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
@@ -675,26 +1415,29 @@
     function stopGeneration() {
         if (generationInterval) {
             clearInterval(generationInterval); generationInterval=null; isGenerating=false;
-            const r=document.getElementById('random-button');
+            if (generationKind==='bot') cancelBot();
+            const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
             r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
-            r.title=r.dataset.tooltip='Generate random game';
+            r.title=r.dataset.tooltip='Generate random game (R)';
+            t.innerHTML=BOTGAME_SVG; t.setAttribute('onmousedown','generateBotGame()');
+            t.title=t.dataset.tooltip='Generate bot game (T)';
             updateReplayButtons(); renderBoard();
         }
     }
 
     function generateRandomGame() {
         if (isGenerating) { stopGeneration(); return; }
-        cancelPending();
+        cancelPending(); cancelBot();
         if (gameOver) resetGame(SIZE);
-        isGenerating=true;
+        isGenerating=true; generationKind='random';
         const r=document.getElementById('random-button');
         r.innerHTML=STOP_SVG;
-        r.title=r.dataset.tooltip='Stop generation';
+        r.title=r.dataset.tooltip='Stop generation (R)';
         r.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
 
         generationInterval=setInterval(()=>{
             if (gameOver) { stopGeneration(); return; }
-            if (canPieSwap()&&Math.random()<0.5) { performPieSwap(); return; }
+            if (canPieSwap(true)&&Math.random()<0.5) { performPieSwap(true); return; }
 
             const mv=botChooseMove();
             if (!mv) { stopGeneration(); return; }
@@ -706,12 +1449,12 @@
 
     // ── Pie swap ──
 
-    function canPieSwap() {
-        return turn===1 && currentMoveIndex===1 && !gameOver && !isGenerating;
+    function canPieSwap(ignoreGenerating) {
+        return turn===1 && currentMoveIndex===1 && !gameOver && (ignoreGenerating || !isGenerating);
     }
 
-    function performPieSwap() {
-        if (!canPieSwap()) { setMessage("Swap only available as White's first move."); return; }
+    function performPieSwap(ignoreGenerating, byBot) {
+        if (!canPieSwap(ignoreGenerating)) { setMessage("Swap only available as White's first move."); return; }
         if (currentMoveIndex<gameHistory.length-1) {
             const next=gameHistory[currentMoveIndex+1];
             if (next.lastWasPieSwap) { currentMoveIndex++; loadGameState(gameHistory[currentMoveIndex]); updateReplayButtons(); return; }
@@ -721,7 +1464,7 @@
         st.turn=1; st.initialX=null; st.initialY=null; st.lastWasPieSwap=true; st.kd=null;
         gameHistory.push(st); currentMoveIndex++;
         renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
-        if (!gameOver) setTimeout(makeBotReply, 0);
+        if (!gameOver && !byBot) setTimeout(makeBotReply, 0);
     }
 
     // ── Save / Load ──
@@ -930,7 +1673,7 @@
             let kd=null;
             if (kingCol) {
                 const kr=ns-parseInt(kingRow)-1, kc=kingCol.charCodeAt(0)-97;
-                if (!kingMoveAllowed(kr,kc)) { setMessage("Error: Illegal king move: "+mv); renderBoard(); return false; }
+                if (!spaceEmpty(kr,kc)) { setMessage("Error: Illegal king move: "+mv); renderBoard(); return false; }
                 kd=[kr,kc];
             }
 
@@ -942,6 +1685,7 @@
             } else if (!boardFull()) { setMessage("Error: Stone required unless the board is full: "+mv); renderBoard(); return false; }
 
             turn=tempTurn;
+            if (!turnAllowed(x,y,kd,pl) && (kd || x===null || legalTurnExists(pl))) { setMessage("Error: Mason left unsupported: "+mv); renderBoard(); return false; }
             commitMove(x,y,kd);
             tempTurn=turn;
         }
@@ -997,7 +1741,7 @@
             const tooltip=el.dataset.tooltip;
             if (!tooltip) return;
             const squareButton = el.classList.contains('sq');
-            if (squareButton||!wide) el.setAttribute('title',tooltip);
+            if (squareButton||el.id==='board-size'||!wide) el.setAttribute('title',tooltip);
             else el.removeAttribute('title');
         });
     }
@@ -1018,6 +1762,14 @@
             if (ov>0) { sl.style.left=`-${ov/2}px`; cr.style.right=`-${ov/2}px`; }
         }
     }
+
+    const CLICK_COOLOFF_MS = 100;
+    let lastMouseDown = -Infinity;
+    window.addEventListener('mousedown', e => {
+        const now = performance.now();
+        if (now - lastMouseDown < CLICK_COOLOFF_MS) { e.stopPropagation(); e.preventDefault(); return; }
+        lastMouseDown = now;
+    }, true);   // capture phase: runs before any onmousedown handler on the target
 
     // ── Init ──
     resetGame(SIZE); updateButtonTooltips(); adjustHeaderLayout(); fixSquareButtons(); fixSaveLoadWidths();
@@ -1043,7 +1795,7 @@
 
     window.addEventListener('keydown',e=>{
         const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
-        const keys=['r','b','i','o','a','s','x','z','c','arrowup','arrowdown','arrowleft','arrowright'];
+        const keys=['r','t','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
         if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
         else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
         else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
@@ -1051,6 +1803,7 @@
         const bss=document.getElementById('board-size');
         switch(e.key.toLowerCase()) {
             case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 't': isGenerating?stopGeneration():generateBotGame(); break;
             case 'b': toggleBotReply(); break;
             case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
             case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
@@ -1058,6 +1811,8 @@
             case 's': {const s=document.getElementById('save-options');if(s){s.value='file';s.dispatchEvent(new Event('change'));}} break;
             case 'z': {const l=document.getElementById('load-options');if(l){l.value='clipboard';l.dispatchEvent(new Event('change'));}} break;
             case 'x': {const s=document.getElementById('save-options');if(s){s.value='clipboard';s.dispatchEvent(new Event('change'));}} break;
+            case 'w': {const s=document.getElementById('save-options');if(s){s.value='link';s.dispatchEvent(new Event('change'));}} break;
+            case 'q': {const l=document.getElementById('load-options');if(l){l.value='link';l.dispatchEvent(new Event('change'));}} break;
             case 'c': copyLastMove(); break;
         }
         if (ae.tagName!=='SELECT'&&!inp) {
