@@ -1976,6 +1976,7 @@ function botEngineFactory() {
 
     function performPieSwap(ignoreGenerating, byBot) {
         if (!canPieSwap(ignoreGenerating)) { setMessage("Swap only available as White's first move."); return; }
+        lastBotNodes = null;                 // a swap has no node count: drop the previous move's
         if (currentMoveIndex<gameHistory.length-1) {
             const next=gameHistory[currentMoveIndex+1];
             if (next.lastWasPieSwap) { currentMoveIndex++; loadGameState(gameHistory[currentMoveIndex]); updateReplayButtons(); return; }
