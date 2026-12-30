@@ -32,7 +32,7 @@
         select { cursor:pointer;text-align:center; }
         .replay-controls button:disabled { cursor:not-allowed;opacity:0.5; }
         .stone-icon { width:1em;height:1em;vertical-align:middle;margin-right:0.5em; }
-        #message { font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
+        #message { white-space:pre-line;font-family:Arial,sans-serif;position:absolute;left:calc(50vw + 50vh - 30px);top:50%;transform:translateY(-50%);font-size:1.2em;color:#d32f2f;width:20vw;text-align:left; }
         #random-button { flex:0 1 auto;min-width:0; }
         #bot-reply-button { flex:0 1 auto;min-width:0;max-width:8em; }
         .sq { padding:0 !important; display:flex !important; align-items:center; justify-content:center; flex-shrink:0; }
@@ -47,10 +47,11 @@
         <div class="controls-right">
             <div id="last-move-display" style="display:flex;align-items:center;gap:0.5em;">
                 <span id="last-move-text"></span>
-                <button id="copy-move" title="Copy last move" style="display:none;">
+                <button id="copy-move" title="Copy last move (C)" style="display:none;">
                     <svg class="copy-icon" viewBox="0 0 24 24"><path fill="black" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1z"/></svg>
                 </button>
             </div>
+            <button id="hold-button" onmousedown="hold()" style="display:none;">Hold</button>
         </div>
     </div>
     <div class="board-container">
@@ -66,19 +67,22 @@
             <button class="sq" onmousedown="replayBack()" title="Previous move" data-tooltip="Previous move"><</button>
             <button class="sq" onmousedown="replayForward()" title="Next move" data-tooltip="Next move">></button>
             <button class="sq" onmousedown="replayEnd()" title="Go to end" data-tooltip="Go to end">>></button>
-            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game" data-tooltip="Generate random game" data-tooltip-alt="Stop generation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
-            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply" data-tooltip="Bot reply is OFF" data-tooltip-alt="Bot reply is ON"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
+            <button class="sq" id="random-button" onmousedown="generateRandomGame()" title="Generate random game (R)" data-tooltip="Generate random game (R)" data-tooltip-alt="Stop generation (R)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+            <button class="sq" id="bot-game-button" onmousedown="generateBotGame()" title="Generate bot game (T)" data-tooltip="Generate bot game (T)" data-tooltip-alt="Stop generation (T)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg></button>
+            <button class="sq" id="bot-reply-button" onmousedown="toggleBotReply()" title="Bot reply (B)" data-tooltip="Bot reply is OFF (B)" data-tooltip-alt="Bot reply is ON (B)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="1" y="8" width="3" height="5" rx="1"/><rect x="20" y="8" width="3" height="5" rx="1"/><line x1="7" y1="8.75" x2="10.5" y2="8.75"/><line x1="13.5" y1="8.75" x2="17" y2="8.75"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
             <select id="save-options" onchange="handleSave()" data-tooltip="Save game">
                 <option value="" disabled selected hidden>Save</option>
-                <option value="file">To file</option>
-                <option value="clipboard">To clipboard</option>
+                <option value="file">To file (S)</option>
+                <option value="clipboard">To clipboard (X)</option>
+                <option value="link">To link (W)</option>
             </select>
             <select id="load-options" onchange="handleLoad()" data-tooltip="Load game">
                 <option value="" disabled selected hidden>Load</option>
-                <option value="file">From file</option>
-                <option value="clipboard">From clipboard</option>
+                <option value="file">From file (A)</option>
+                <option value="clipboard">From clipboard (Z)</option>
+                <option value="link">From link (Q)</option>
             </select>
-            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size">
+            <select id="board-size" onchange="changeBoardSize()" data-tooltip="Board size (I, O)">
                 <option value="3">3×3</option><option value="4">4×4</option><option value="5">5×5</option>
                 <option value="6">6×6</option><option value="7">7×7</option><option value="8">8×8</option>
                 <option value="9">9×9</option><option value="10">10×10</option><option value="11">11×11</option>
@@ -91,6 +95,235 @@
     </div>
 </div>
 
+<script type="text/plain" id="engine-build-notes">
+Leeway bot engine: C source below (id="engine-c-source"), compiled to WebAssembly and embedded as base64
+(id="engine-wasm-b64"). botEngineFactory in the main script is the JavaScript fallback: the same rules and search, only slower.
+Rebuild: clang --target=wasm32 -O3 -ffreestanding -nostdlib -mbulk-memory -Wl,--no-entry
+  -Wl,-z,stack-size=262144 -Wl,--strip-all -o engine.wasm engine.c && base64 -w0 engine.wasm
+</script>
+<script type="text/plain" id="engine-c-source">
+/* Leeway bot engine - freestanding WebAssembly port of botEngineFactory (no libc). */
+#define EXPORT(x) __attribute__((export_name(#x)))
+__attribute__((import_module("env"), import_name("now"))) double now(void);
+#define MAXN 361
+typedef unsigned u32;
+typedef struct { signed char b[MAXN]; u32 row[2][19], col[2][19]; } Pos;
+#define WIN 100000.0
+#define INF 1e300
+typedef struct { int p1, p2, np; short picks[64]; Pos pos; double v, s; } Kid;
+typedef struct { double s; int p, q; } Cand;
+static int n, N, nodes, stop;
+static double deadline;
+static unsigned rng;
+static signed char root_b[MAXN];
+static int out[69];
+static Kid kids[12][80];
+#define W_ROOT 14
+#define W_REPLY 6
+#define W_CAND 24
+static short dq[10*MAXN], scratch[MAXN], df[4][MAXN], nk[4*MAXN];
+
+EXPORT(board_ptr) signed char *board_ptr(void) { return root_b; }
+EXPORT(out_ptr) int *out_ptr(void) { return out; }
+EXPORT(seed) void seed(unsigned s) { rng = s; }   /* 0 = no random tie-break */
+static double jitter(void) {
+    if (!rng) return 0;
+    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+    return rng / 4294967296.0 * 0.01;
+}
+static int neighbours(int p, int *q) {
+    int c = 0;
+    if (p >= n) q[c++] = p-n;
+    if (p < N-n) q[c++] = p+n;
+    if (p % n) q[c++] = p-1;
+    if (p % n < n-1) q[c++] = p+1;
+    return c;
+}
+static void set(Pos *s, int p, int v) {
+    int r = p/n, c = p%n, old = s->b[p];
+    if (old >= 0) { s->row[old][r] &= ~(1u<<c); s->col[old][c] &= ~(1u<<r); }
+    if (v >= 0) { s->row[v][r] |= 1u<<c; s->col[v][c] |= 1u<<r; }
+    s->b[p] = v;
+}
+static int naked(const Pos *s) {
+    int m = 0; u32 in = (1u<<(n-1))-1;
+    for (int color = 0; color < 2; color++) for (int r = 0; r < n-1; r++) {
+        u32 a = s->row[color][r], d = s->row[color][r+1];
+        for (u32 x = a & (d>>1) & ~(a>>1) & ~d & in; x; x &= x-1) { int i = r*n+__builtin_ctz(x); nk[m++] = i; nk[m++] = i+n+1; }
+        for (u32 y = (a>>1) & d & ~a & ~(d>>1) & in; y; y &= y-1) { int i = r*n+__builtin_ctz(y); nk[m++] = i+1; nk[m++] = i+n-0; }
+    }
+    return m;
+}
+/* Bit-parallel distance, first row to last. lv (optional) receives the cells reached at each level. */
+static int flood(const u32 *own, const u32 *emp) {
+    u32 reach[21] = {0}, next[21];
+    int first = 0, last = n-1;
+    reach[first+1] = own[first];
+    for (int d = 0; ; d++) {
+        for (int changed = 1; changed; ) {
+            changed = 0;
+            for (int k = 0; k < 2*n; k++) {
+                int r = k < n ? k : 2*n-1-k; u32 x = reach[r+1];
+                u32 v = x | ((x<<1 | x>>1 | reach[r] | reach[r+2]) & own[r]);
+                if (v != x) { reach[r+1] = v; changed = 1; }
+            }
+        }
+        if (reach[last+1]) return d;
+        u32 any = 0;
+        for (int r = 0; r < n; r++) {
+            u32 x = reach[r+1];
+            next[r] = (x<<1 | x>>1 | reach[r] | reach[r+2] | (r == first ? ~0u : 0)) & emp[r] & ~x;
+            any |= next[r];
+        }
+        if (!any) return 999;
+        for (int r = 0; r < n; r++) reach[r+1] |= next[r];
+    }
+}
+static int bdist(const Pos *s, int color) {
+    u32 emp[19], full = (1u<<n)-1;
+    const u32 (*m)[19] = color == 0 ? s->row : s->col;   /* colour 1 is searched transposed */
+    for (int r = 0; r < n; r++) emp[r] = full & ~(m[0][r] | m[1][r]);
+    return flood(m[color], emp);
+}
+static void add(const signed char *b, int color, short *o, int p, int d, int *head, int *tail) {
+    if (b[p] >= 0 && b[p] != color) return;
+    int nd = d + (b[p] < 0);
+    if (nd >= o[p]) return;
+    o[p] = nd;
+    if (nd == d) dq[--*head] = p; else dq[(*tail)++] = p;
+}
+static int edge(int color, int k, int s) { return color == 0 ? (s ? (n-1)*n+k : k) : k*n + (s ? n-1 : 0); }
+static int dist(const signed char *b, int color, int side, short *o) {
+    for (int i = 0; i < N; i++) o[i] = 999;
+    int head = 5*N, tail = 5*N, q[4];
+    for (int k = 0; k < n; k++) add(b, color, o, edge(color, k, side), 0, &head, &tail);
+    while (head < tail) {
+        int p = dq[head++], c = neighbours(p, q);
+        for (int i = 0; i < c; i++) add(b, color, o, q[i], o[p], &head, &tail);
+    }
+    int best = 999;
+    for (int k = 0; k < n; k++) { int v = o[edge(color, k, 1-side)]; if (v < best) best = v; }
+    return best;
+}
+static void resolve(Kid *k, int me) {
+    Pos *s = &k->pos; int p1 = k->p1, p2 = k->p2;
+    k->np = 0; set(s, p1, me);
+    if (p2 < 0) return;
+    set(s, p2, me);
+    int m = naked(s);
+    for (int i = 0; i < m; i++) if (nk[i] != p1 && nk[i] != p2) set(s, nk[i], -1);
+    for (;;) {
+        m = naked(s);
+        if (!m) return;
+        int forced = 0;
+        for (int i = 1; i < m; i++) for (int j = 0; j < i; j++)
+            if (nk[i] == nk[j]) { set(s, nk[i], -1); forced = 1; break; }
+        if (forced) continue;
+        int best = -1; double bv = -INF;
+        for (int i = 0; i < m; i++) {
+            int q = nk[i];
+            if (q == p1 || q == p2) continue;
+            int c = s->b[q]; set(s, q, -1);
+            double v = bdist(s, 1-me); v -= bdist(s, me);
+            set(s, q, c);
+            if (v > bv) { bv = v; best = q; }
+        }
+        if (best < 0) return;
+        set(s, best, -1);
+        if (k->np < 64) k->picks[k->np++] = best;
+    }
+}
+/* keep the best `limit` candidates, earlier ones first among equals */
+static void offer(Cand *l, int *len, int limit, double s, int p, int q) {
+    if (*len == limit && s <= l[limit-1].s) return;
+    int i = *len < limit ? (*len)++ : limit-1;
+    for (; i > 0 && l[i-1].s < s; i--) l[i] = l[i-1];
+    l[i].s = s; l[i].p = p; l[i].q = q;
+}
+static double capped(int x) { return x < 5 ? x : 5; }
+static int children(const Pos *pos, int me, int opening, int limit, Kid *to, double beta) {
+    const signed char *b = pos->b;
+    static double s[MAXN];
+    Cand l[80]; int len = 0, q[4];
+    int dm = dist(b, me, 0, df[0]); dist(b, me, 1, df[1]);
+    int dO = dist(b, 1-me, 0, df[2]); dist(b, 1-me, 1, df[3]);
+    double c = (n-1)/2.0;
+    for (int p = 0; p < N; p++) if (b[p] < 0)
+        s[p] = -12*capped(df[0][p]+df[1][p]-1-dm) - 10*capped(df[2][p]+df[3][p]-1-dO)
+             - 0.4*(__builtin_fabs(p/n-c) + __builtin_fabs(p%n-c)) + 60 + jitter();
+    for (int p = 0; p < N; p++) {
+        if (b[p] >= 0) continue;
+        int open = 0, m = neighbours(p, q);
+        for (int i = 0; i < m; i++) if (b[q[i]] < 0) { open = 1; if (q[i] > p) offer(l, &len, limit, s[p]+s[q[i]], p, q[i]); }
+        if (!open || opening) offer(l, &len, limit, s[p], p, -1);
+    }
+    for (int i = 0; i < len; i++) {
+        if ((++nodes & 31) == 0 && now() > deadline) { stop = 1; return 0; }
+        static Kid k;
+        k.p1 = l[i].p; k.p2 = l[i].q;
+        k.pos = *pos;
+        resolve(&k, me);
+        int mine = bdist(&k.pos, me), theirs = bdist(&k.pos, 1-me);
+        k.v = (mine == 0 ? WIN : theirs <= 1 ? -WIN/2 : (theirs-mine)*100.0 - 130) + l[i].s*0.05;
+        if (k.v >= beta) { to[0] = k; return 1; }   /* leaf cutoff */
+        int j = i;
+        for (; j > 0 && to[j-1].v < k.v; j--) to[j] = to[j-1];
+        to[j] = k;
+    }
+    return len;
+}
+static double search(const Pos *b, int me, int depth, double alpha, double beta, int ply) {
+    Kid *ks = kids[ply];
+    int len = children(b, me, 0, W_CAND, ks, depth == 1 ? beta : INF);
+    if (stop || !len) return 0;
+    if (ks[0].v >= WIN/1.01) return WIN - ply;
+    if (depth == 1) return ks[0].v;
+    for (int i = 0; i < len && i < W_REPLY; i++) {
+        double v = -search(&ks[i].pos, 1-me, depth-1, -beta, -alpha, ply+1);
+        if (stop) return 0;
+        if (v > alpha) alpha = v;
+        if (alpha >= beta) break;
+    }
+    return alpha;
+}
+static void answer(const Kid *k) {
+    __builtin_memcpy(root_b, k->pos.b, N); out[68] = k->v >= WIN/1.01;
+    out[0] = k->p1; out[1] = k->p2; out[3] = k->np;
+    for (int i = 0; i < k->np; i++) out[4+i] = k->picks[i];
+}
+EXPORT(think) void think(int size, int me, int opening, double ms, int max_depth) {   /* writes the best turn to out and root_b */
+    n = size; N = n*n; nodes = 0; stop = 0; deadline = INF;
+    Kid *root = kids[0];
+    static Pos start; __builtin_memset(&start, 0, sizeof start);
+    for (int p = 0; p < N; p++) { start.b[p] = -1; set(&start, p, root_b[p]); }
+    int len = children(&start, me, opening, 80, root, INF);
+    out[0] = -1; out[2] = 0;
+    if (!len) return;
+    answer(&root[0]);
+    double bestv = root[0].v;
+    deadline = now() + ms;
+    for (int depth = 2; depth <= max_depth && bestv < WIN/1.01; depth++) {
+        double alpha = -INF; int found = 0;
+        if (len > W_ROOT) len = W_ROOT;
+        for (int i = 0; i < len; i++) {
+            double v = -search(&root[i].pos, 1-me, depth-1, -INF, -alpha, 1);
+            if (stop) break;
+            root[i].s = v;
+            if (v > alpha) { alpha = v; found = i; }
+        }
+        if (stop) { if (found) answer(&root[found]); break; }   /* use what this depth proved */
+        answer(&root[found]); bestv = root[found].v;
+        for (int i = 1; i < len; i++) {
+            static Kid t; t = root[i]; int j = i;
+            for (; j > 0 && root[j-1].s < t.s; j--) root[j] = root[j-1];
+            root[j] = t;
+        }
+        if (__builtin_fabs(alpha) > WIN/1.01) break;
+    }
+    out[2] = nodes;
+}
+</script>
+<script type="text/plain" id="engine-wasm-b64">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</script>
 <script>
     let SIZE = parseInt(document.getElementById('board-size').value);
     let board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
@@ -101,7 +334,7 @@
     let gameHistory = [];
     let currentMoveIndex = -1;
     let isGenerating = false, generationInterval = null;
-    let botReply = false;
+    let botReply = false, generationKind = 'random';
     let gameOver = false, blackWins = false, whiteWins = false, isDraw = false;
     let repetitionWarning = false;
     let repetitionMessageIndex = 0;
@@ -225,6 +458,7 @@
     }
 
     function loadGameState(state) {
+        cancelBot();
         board = state.board.map(r=>[...r]);
         turn = (state.turn !== undefined) ? state.turn : (currentMoveIndex%2===0 ? 0 : 1);
         lastMoveX = state.lastMoveX; lastMoveY = state.lastMoveY;
@@ -246,6 +480,7 @@
     }
 
     function resetGame(newSize) {
+        cancelBot(); lastBotNodes = null;
         SIZE = newSize;
         board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
         turn = 0; lastMoveX = null; lastMoveY = null; lastMoveX2 = null; lastMoveY2 = null;
@@ -461,7 +696,7 @@
     }
 
     // Commit the completed turn to history and hand off to next player.
-    function finalizeTurn(x1, y1, x2, y2) {
+    function finalizeTurn(x1, y1, x2, y2, automated) {
         awaitingCascadeRemoval = false; clearCascadeHighlights();
         turnUndoStack = [];
         turn = turn===0?1:0;
@@ -496,7 +731,7 @@
         }
         clearMessage();
         renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
-        if (!gameOver) setTimeout(makeBotReply, 0);
+        if (!gameOver && !automated) setTimeout(makeBotReply, 0);
     }
 
     // A player always has a valid move as long as any empty point exists:
@@ -560,8 +795,30 @@
         }
     }
 
+    function canPieSwap(ignoreGenerating) {
+        return turn===1 && currentMoveIndex===1 && !gameOver && !awaitingSecondStone && !awaitingCascadeRemoval
+            && (ignoreGenerating || !isGenerating);
+    }
+    // The pie rule: the board and the colour to move stay; the players trade colours.
+    function pieState() {
+        const st = saveGameState();
+        Object.assign(st, {turn:1, initialX:null, initialY:null, secondX:null, secondY:null,
+            lastMoveRemovals:[], cascadeRemovals:[], lastWasPieSwap:true});
+        return st;
+    }
+    function performPieSwap(ignoreGenerating, byBot) {
+        if (!canPieSwap(ignoreGenerating)) return;
+        lastBotNodes = null;
+        gameHistory = gameHistory.slice(0, currentMoveIndex+1);
+        gameHistory.push(pieState()); currentMoveIndex++;
+        clearMessage(); renderBoard(); updateStatus(); updateLastMoveDisplay(); updateReplayButtons();
+        if (!byBot) setTimeout(makeBotReply, 0);
+    }
+
     function play(x, y) {
+        if (botThinking || isGenerating) return;
         if (gameOver) { setMessage("Game is over!"); return; }
+        if (board[x][y] !== null && canPieSwap()) { performPieSwap(); return; }
 
         // ── Cascade removal: player picks which stone to remove ──
         if (awaitingCascadeRemoval) {
@@ -729,6 +986,7 @@
     // ── Replay ──
 
     function replayStart() {
+        if (isGenerating) return;
         awaitingCascadeRemoval=false; clearCascadeHighlights();
         cancelSecondStone();
         currentMoveIndex=0; loadGameState(gameHistory[0]); clearMessage();
@@ -736,6 +994,7 @@
     }
 
     function replayBack() {
+        if (isGenerating) return;
         if (awaitingCascadeRemoval) {
             // Abort the partial turn and restore the last committed state
             awaitingCascadeRemoval=false; clearCascadeHighlights();
@@ -750,6 +1009,7 @@
     }
 
     function replayForward() {
+        if (isGenerating) return;
         if (awaitingCascadeRemoval || awaitingSecondStone) {
             return;
         }
@@ -763,6 +1023,7 @@
     }
 
     function replayEnd() {
+        if (isGenerating) return;
         awaitingCascadeRemoval=false; clearCascadeHighlights();
         cancelSecondStone();
         currentMoveIndex=gameHistory.length-1;
@@ -775,12 +1036,12 @@
         const b=document.querySelector('button[onmousedown="replayBack()"]');
         const f=document.querySelector('button[onmousedown="replayForward()"]');
         const e=document.querySelector('button[onmousedown="replayEnd()"]');
-        const r=document.getElementById('random-button');
-        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=false; }
+        const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
+        if (isGenerating) { s.disabled=b.disabled=f.disabled=e.disabled=true; r.disabled=t.disabled=false; }
         else {
             s.disabled=b.disabled=(currentMoveIndex===0);
             f.disabled=e.disabled=(currentMoveIndex===gameHistory.length-1);
-            r.disabled=false;
+            r.disabled=t.disabled=false;
         }
     }
 
@@ -806,111 +1067,348 @@
         botReply = !botReply;
         const btn = document.getElementById('bot-reply-button');
         btn.innerHTML = botReply ? BOT_ON_SVG : BOT_OFF_SVG;
-        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON' : 'Bot reply is OFF';
-        if (botReply) setTimeout(makeBotReply, 0);
+        btn.title = btn.dataset.tooltip = botReply ? 'Bot reply is ON (B)' : 'Bot reply is OFF (B)';
+        if (botReply) setTimeout(makeBotReply, 0); else cancelBot();
     }
 
-    // Pick and execute a random valid Leeway move for the current player.
-    function playRandomMove() {
-        repetitionWarning = false;
-        lastMoveRemovals = [];
-        currentTurnManualRemovals = [];
-        const singles=[], twoStoneFirsts=[];
-        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) {
-            if (board[x][y]!==null) continue;
-            if (hasNoAdjacentEmpties(x,y)) singles.push([x,y]);
-            else if (getAdjacentEmpty(x,y).length>0) twoStoneFirsts.push([x,y]);
+    // ── Bot: selective alpha-beta over whole Leeway turns ──
+    // Self-contained so the same source runs inside a Web Worker. Cells: -1 empty, 0/1 colours.
+    function botEngineFactory() {
+        // Mirrors the C engine (id="engine-c-source") step for step: keep the two in sync.
+        const WIN = 100000, STOP = {};
+        let n = 0, N = 0, NB = [], dq, scratch, emp, reach, next, nk, nodes = 0, deadline = 0;
+        let rng = (Math.random()*4294967295 >>> 0) || 1;
+        const seed = s => { rng = s >>> 0; };      // 0 = no random tie-break
+        function jitter() {
+            if (!rng) return 0;
+            rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5; rng >>>= 0;
+            return rng / 4294967296 * 0.01;
         }
-        if (singles.length===0 && twoStoneFirsts.length===0) return false;
-
-        const allMoves=[...twoStoneFirsts.map(p=>({type:'two',p})),...singles.map(p=>({type:'single',p}))];
-        const choice=allMoves[Math.floor(Math.random()*allMoves.length)];
-
-        if (choice.type === 'single') {
-            const [fx, fy] = choice.p;
-            
-            lastMoveRemovals = [];
-            currentTurnManualRemovals = [];
-            
-            board[fx][fy] = turn;
-            clearLastMoveMarker();
-            setLastMoveMarker(fx, fy);
-            
-            turn = turn === 0 ? 1 : 0;
-            
-            const st = saveGameState();
-            st.initialX = fx; st.initialY = fy; 
-            st.secondX = null; st.secondY = null;
-            st.isSkip = false; st.lastWasPieSwap = false;
-            st.lastMoveRemovals = [];        // make sure saved state is clean
-            st.cascadeRemovals = [];
-            
-            if (currentMoveIndex < gameHistory.length - 1) {
-                gameHistory = gameHistory.slice(0, currentMoveIndex + 1);
+        function setup(size) {
+            n = size; N = n*n; dq = new Int16Array(10*N); scratch = new Int16Array(N); nk = new Int16Array(4*N);
+            emp = new Int32Array(n); reach = new Int32Array(n+2); next = new Int32Array(n);
+            NB = Array.from({length:N}, (_, p) => {
+                const r = [];
+                if (p >= n) r.push(p-n);
+                if (p < N-n) r.push(p+n);
+                if (p % n) r.push(p-1);
+                if (p % n < n-1) r.push(p+1);
+                return r;
+            });
+        }
+        // A position: cells b, plus bit rows m (black rows, white rows, black columns, white columns).
+        function set(s, p, v) {
+            const r = p/n|0, c = p%n, old = s.b[p];
+            if (old >= 0) { s.m[old*n+r] &= ~(1<<c); s.m[(2+old)*n+c] &= ~(1<<r); }
+            if (v >= 0) { s.m[v*n+r] |= 1<<c; s.m[(2+v)*n+c] |= 1<<r; }
+            s.b[p] = v;
+        }
+        // Fills nk with the cells of naked diagonals (pairs) and returns how many entries.
+        function naked(s) {
+            let len = 0; const m = s.m, mask = (1<<(n-1))-1;
+            for (let color=0;color<2;color++) for (let r=0;r<n-1;r++) {
+                const a = m[color*n+r], d = m[color*n+r+1];
+                for (let x = a & (d>>>1) & ~(a>>>1) & ~d & mask; x; x &= x-1) {
+                    const i = r*n + 31 - Math.clz32(x & -x); nk[len++] = i; nk[len++] = i+n+1;
+                }
+                for (let y = (a>>>1) & d & ~a & ~(d>>>1) & mask; y; y &= y-1) {
+                    const i = r*n + 31 - Math.clz32(y & -y); nk[len++] = i+1; nk[len++] = i+n;
+                }
             }
-            
-            gameHistory.push(st); 
-            currentMoveIndex++;
-            
-            blackWins = st.blackWins; 
-            whiteWins = st.whiteWins; 
-            gameOver = st.gameOver;
-            isDraw = false; 
-            resolveSkips();
-            return true;
+            return len;
         }
+        // Stones still needed to reach every point from one edge; returns the best at the other edge.
+        function dist(b, color, side = 0, out = scratch) {
+            out.fill(999);
+            let head = 5*N, tail = 5*N;
+            const add = (p, d) => {
+                if (b[p] >= 0 && b[p] !== color) return;
+                const nd = d + (b[p] < 0 ? 1 : 0);
+                if (nd >= out[p]) return;
+                out[p] = nd;
+                if (nd === d) dq[--head] = p; else dq[tail++] = p;
+            };
+            const edge = (k, s) => color === 0 ? (s ? (n-1)*n+k : k) : k*n + (s ? n-1 : 0);
+            for (let k=0;k<n;k++) add(edge(k, side), 0);
+            while (head < tail) { const p = dq[head++]; for (const q of NB[p]) add(q, out[p]); }
+            let best = 999;
+            for (let k=0;k<n;k++) best = Math.min(best, out[edge(k, 1-side)]);
+            return best;
+        }
+        // The same distance, bit-parallel. White is searched on the columns.
+        function bdist(s, color) {
+            const m = s.m, base = color ? 2*n : 0, own = base + color*n, full = (1<<n)-1;
+            for (let r=0;r<n;r++) emp[r] = full & ~(m[base+r] | m[base+n+r]);
+            reach.fill(0); reach[1] = m[own];
+            for (let d=0;;d++) {
+                for (let changed=true; changed;) {
+                    changed = false;
+                    for (let k=0;k<2*n;k++) {
+                        const r = k < n ? k : 2*n-1-k, x = reach[r+1];
+                        const v = x | ((x<<1 | x>>>1 | reach[r] | reach[r+2]) & m[own+r]);
+                        if (v !== x) { reach[r+1] = v; changed = true; }
+                    }
+                }
+                if (reach[n]) return d;
+                let any = 0;
+                for (let r=0;r<n;r++) {
+                    const x = reach[r+1];
+                    next[r] = (x<<1 | x>>>1 | reach[r] | reach[r+2] | (r === 0 ? -1 : 0)) & emp[r] & ~x;
+                    any |= next[r];
+                }
+                if (!any) return 999;
+                for (let r=0;r<n;r++) reach[r+1] |= next[r];
+            }
+        }
+        // Play a turn on s. Returns the stones picked by hand (never ones placed this turn).
+        function resolve(s, me, p1, p2) {
+            const picks = [];
+            set(s, p1, me);
+            if (p2 < 0) return picks;
+            set(s, p2, me);
+            let len = naked(s);
+            for (let i=0;i<len;i++) if (nk[i] !== p1 && nk[i] !== p2) set(s, nk[i], -1);
+            for (;;) {
+                len = naked(s);
+                if (!len) return picks;
+                let forced = false;          // every stone in two diagonals goes at once
+                for (let i=1;i<len;i++) for (let j=0;j<i;j++)
+                    if (nk[i] === nk[j]) { set(s, nk[i], -1); forced = true; break; }
+                if (forced) continue;
+                let best = -1, bv = -Infinity;
+                for (let i=0;i<len;i++) {
+                    const q = nk[i];
+                    if (q === p1 || q === p2) continue;
+                    const c = s.b[q]; set(s, q, -1);
+                    const v = bdist(s, 1-me) - bdist(s, me);
+                    set(s, q, c);
+                    if (v > bv) { bv = v; best = q; }
+                }
+                if (best < 0) return picks;
+                set(s, best, -1); picks.push(best);
+            }
+        }
+        // Rank turns by path relevance, then play out the best `limit` and score the results.
+        // A result of at least `beta` is enough to cut off, so it is returned on its own.
+        function children(pos, me, opening, limit, beta) {
+            const b = pos.b, f = [0,1,2,3].map(() => new Int16Array(N));
+            const dm = dist(b, me, 0, f[0]); dist(b, me, 1, f[1]);
+            const dO = dist(b, 1-me, 0, f[2]); dist(b, 1-me, 1, f[3]);
+            const s = new Float64Array(N), c = (n-1)/2;
+            for (let p=0;p<N;p++) if (b[p] < 0)
+                s[p] = -12*Math.min(f[0][p]+f[1][p]-1-dm, 5) - 10*Math.min(f[2][p]+f[3][p]-1-dO, 5)
+                     - 0.4*(Math.abs((p/n|0)-c) + Math.abs(p%n-c)) + 60 + jitter();
+            const list = [];
+            for (let p=0;p<N;p++) {
+                if (b[p] >= 0) continue;
+                let open = false;
+                for (const q of NB[p]) if (b[q] < 0) { open = true; if (q > p) list.push([s[p]+s[q], p, q]); }
+                if (!open || opening) list.push([s[p], p, -1]);
+            }
+            list.sort((x, y) => y[0]-x[0]);
+            const out = [];
+            for (const [h, p1, p2] of list.slice(0, limit)) {
+                if ((++nodes & 31) === 0 && performance.now() > deadline) throw STOP;
+                const k = {p1, p2, picks: null, pos: {b: b.slice(), m: pos.m.slice()}, v: 0, s: 0};
+                k.picks = resolve(k.pos, me, p1, p2);
+                const mine = bdist(k.pos, me), theirs = bdist(k.pos, 1-me);
+                k.v = (mine === 0 ? WIN : theirs <= 1 ? -WIN/2 : (theirs-mine)*100 - 130) + h*0.05;
+                if (k.v >= beta) return [k];
+                let j = out.length;
+                while (j > 0 && out[j-1].v < k.v) j--;
+                out.splice(j, 0, k);
+            }
+            return out;
+        }
+        function search(pos, me, depth, alpha, beta, ply) {
+            const kids = children(pos, me, false, 24, depth === 1 ? beta : Infinity);
+            if (!kids.length) return 0;
+            if (kids[0].v >= WIN/1.01) return WIN - ply;
+            if (depth === 1) return kids[0].v;
+            for (let i=0;i<kids.length && i<6;i++) {
+                const v = -search(kids[i].pos, 1-me, depth-1, -beta, -alpha, ply+1);
+                if (v > alpha) alpha = v;
+                if (alpha >= beta) break;
+            }
+            return alpha;
+        }
+        function think(size, b, me, opening, ms, maxDepth = 10) {
+            setup(size); nodes = 0; deadline = Infinity;
+            const start = {b: new Int8Array(N).fill(-1), m: new Int32Array(4*n)};
+            for (let p=0;p<N;p++) set(start, p, b[p]);
+            let root = children(start, me, opening, 80, Infinity);
+            if (!root.length) return {p1: -1};
+            let best = root[0];
+            deadline = performance.now() + ms;
+            for (let depth=2; depth<=maxDepth && best.v < WIN/1.01; depth++) {
+                let alpha = -Infinity, found = null;
+                root = root.slice(0, 14);
+                try {
+                    for (const k of root) {
+                        const v = -search(k.pos, 1-me, depth-1, -Infinity, -alpha, 1);
+                        k.s = v;
+                        if (v > alpha) { alpha = v; found = k; }
+                    }
+                } catch (e) {
+                    if (e !== STOP) throw e;
+                    if (found) best = found;          // use what this depth proved
+                    break;
+                }
+                best = found;
+                root.sort((x, y) => y.s-x.s);
+                if (Math.abs(alpha) > WIN/1.01) break;
+            }
+            return {p1: best.p1, p2: best.p2, picks: best.picks, nodes, after: best.pos.b, won: best.v >= WIN/1.01};
+        }
+        return {think, seed};
+    }
 
-        // Two-stone move
-        const [fx,fy]=choice.p;
-        board[fx][fy]=turn;
-        const adj=getAdjacentEmpty(fx,fy);
-        if (adj.length===0) { board[fx][fy]=null; return playRandomMove(); }
-        const [x2,y2]=adj[Math.floor(Math.random()*adj.length)];
-        board[x2][y2]=turn;
+    // ── Bot: thinking driver ──
+    const BOT_THINK_MS = 5000;
+    let lastBotNodes = null, botThinking = false, botToken = 0, botWorker = null, botWorkerFailed = false;
+    const nodesText = () => lastBotNodes.toLocaleString('en-US') + ' nodes.';
 
-        // Phase 1 removals
+    function killBotWorker() { if (botWorker) { botWorker.terminate(); botWorker = null; } }
+    function cancelBot() {
+        botToken++;
+        if (botThinking) { botThinking = false; clearMessage(); }
+        killBotWorker();
+    }
+
+    // Same think() interface as the JavaScript engine, backed by the compiled C engine.
+    function botMakeWasmFacade(inst) {
+        const ex = inst.exports;
+        const think = (n, b, me, opening, ms) => {
+            new Int8Array(ex.memory.buffer, ex.board_ptr(), n*n).set(b);
+            ex.think(n, me, opening ? 1 : 0, ms, 10);
+            const o = new Int32Array(ex.memory.buffer, ex.out_ptr(), 69);
+            return {p1:o[0], p2:o[1], picks:Array.from(o.subarray(4, 4+o[3])), nodes:o[2], won:!!o[68], after:new Int8Array(ex.memory.buffer, ex.board_ptr(), n*n).slice()};
+        };
+        // self-test before trusting the module: it must play on an empty board
+        if (!(think(5, new Int8Array(25).fill(-1), 0, true, 0).p1 >= 0)) throw new Error('wasm self-test failed');
+        ex.seed(((Math.random()*4294967295) >>> 0) || 1);
+        return {kind:'wasm', think};
+    }
+
+    // Pie swap: the bot plays both sides from here (White to move), best of three. True if Black wins.
+    function botSwapVote(E, n, start, ms) {
+        const wins = [0, 0];
+        while (wins[0] < 2 && wins[1] < 2) {
+            let b = start, me = 1, passes = 0, winner = 1;
+            while (passes < 2) {
+                const r = E.think(n, b, me, false, ms);
+                if (r.p1 < 0) passes++;
+                else { passes = 0; b = r.after; if (r.won) { winner = me; break; } }
+                me = 1-me;
+            }
+            wins[winner]++;
+        }
+        return wins[0] === 2;
+    }
+
+    function botWorkerSource(b64) {
+        return 'const F=(' + botEngineFactory.toString() + ');const mkWasm=' + botMakeWasmFacade.toString() +
+            ';const vote=' + botSwapVote.toString() +
+            ';const B64=' + JSON.stringify(b64) + ';let E=null,kind="wasm";' +
+            'const ready=(async()=>{try{const bin=Uint8Array.from(atob(B64),c=>c.charCodeAt(0));' +
+            'const r=await WebAssembly.instantiate(bin,{env:{now:()=>performance.now()}});E=mkWasm(r.instance);}' +
+            'catch(e){E=F();kind="js";}})();' +
+            'onmessage=async m=>{await ready;const d=m.data;' +
+            'postMessage(Object.assign({id:d.id,engine:kind},d.swap?{swap:vote(E,d.n,d.b,d.ms)}:E.think(d.n,d.b,d.me,d.opening,d.ms)));};';
+    }
+
+    // The fast (WebAssembly) engine is expected; if the JavaScript fallback answered instead, say so.
+    const BOT_FALLBACK_ERR = 'Error: the fast bot failed to load. The slower fallback bot is playing.';
+    let botFallback = false;
+    function botMsg(text) { return botFallback ? (text ? text + '\n' : '') + BOT_FALLBACK_ERR : text; }
+
+    function botCall(req, done) {
+        const local = () => setTimeout(() => {
+            if (req.id === botToken) done(Object.assign({id:req.id, engine:'js'}, req.swap ? {swap:botSwapVote(botEngineFactory(), req.n, req.b, req.ms)}
+                : botEngineFactory().think(req.n, req.b, req.me, req.opening, req.ms)));
+        }, 40);
+        if (!botWorkerFailed) try {
+            if (!botWorker) {
+                const src = botWorkerSource(document.getElementById('engine-wasm-b64').textContent.trim());
+                botWorker = new Worker(URL.createObjectURL(new Blob([src], {type:'text/javascript'})));
+            }
+            botWorker.onmessage = e => { if (e.data.id === botToken) done(e.data); };
+            botWorker.onerror = () => { botWorkerFailed = true; killBotWorker(); local(); };
+            botWorker.postMessage(req);
+            return;
+        } catch (e) { botWorkerFailed = true; }
+        local();
+    }
+
+    // Play a whole turn for the bot or the random generator. a, b are [x,y]; b is null for one stone.
+    function commitMove(a, b, picks) {
         lastMoveRemovals = []; currentTurnManualRemovals = [];
-        phase1Removals(fx,fy,x2,y2);
-
-        // Auto-cascade, randomly resolving any player-choice diagonals
-        let safety=SIZE*SIZE*2;
-        while (safety-->0) {
-            cascadeAutoStep();
-            const diags=getNakedDiagonals();
-            if (!diags.length) break;
-            const [[ax,ay],[bx,by]]=diags[Math.floor(Math.random()*diags.length)];
-            if (Math.random()<0.5) { board[ax][ay]=null; lastMoveRemovals.push([ax,ay]); }
-            else { board[bx][by]=null; lastMoveRemovals.push([bx,by]); }
+        board[a[0]][a[1]] = turn;
+        if (b) {
+            board[b[0]][b[1]] = turn;
+            phase1Removals(a[0], a[1], b[0], b[1]);
+            const placed = (x, y) => (x===a[0]&&y===a[1]) || (x===b[0]&&y===b[1]);
+            for (let i=0;;i++) {
+                cascadeAutoStep();
+                const options = getNakedDiagonals().flat().filter(([x,y]) => !placed(x,y));
+                if (!options.length) break;
+                const [x,y] = (picks && options.find(([x,y]) => x*SIZE+y === picks[i]))
+                    || options[Math.floor(Math.random()*options.length)];
+                board[x][y] = null;
+                lastMoveRemovals.push([x,y]); currentTurnManualRemovals.push([x,y]);
+            }
         }
+        lastMoveX = a[0]; lastMoveY = a[1];
+        lastMoveX2 = b ? b[0] : null; lastMoveY2 = b ? b[1] : null;
+        finalizeTurn(a[0], a[1], b ? b[0] : null, b ? b[1] : null, true);
+    }
 
-        clearLastMoveMarker();
-        const pts=document.getElementsByClassName('point');
-        pts[fx*SIZE+fy].classList.add('last-move');
-        pts[x2*SIZE+y2].classList.add('last-move');
-        lastMoveX=fx; lastMoveY=fy; lastMoveX2=x2; lastMoveY2=y2;
-
-        turn=turn===0?1:0;
-        const st=saveGameState();
-        st.initialX=fx; st.initialY=fy; st.secondX=x2; st.secondY=y2;
-        st.isSkip=false; st.lastWasPieSwap=false;
-        st.lastMoveRemovals=lastMoveRemovals.map(r=>[...r]);
-        st.cascadeRemovals=[];
-        if (currentMoveIndex<gameHistory.length-1) {
-            gameHistory=gameHistory.slice(0,currentMoveIndex+1);
-        }
-        gameHistory.push(st); currentMoveIndex++;
-        blackWins=st.blackWins; whiteWins=st.whiteWins; gameOver=st.gameOver;
-        isDraw=false; resolveSkips();
+    function playRandomBotMove() {
+        const empty = [];
+        for (let x=0;x<SIZE;x++) for (let y=0;y<SIZE;y++) if (board[x][y]===null) empty.push([x,y]);
+        if (!empty.length) return false;
+        const a = empty[Math.floor(Math.random()*empty.length)];
+        const adj = getAdjacentEmpty(a[0], a[1]);
+        commitMove(a, adj.length ? adj[Math.floor(Math.random()*adj.length)] : null);
         return true;
     }
 
+    function startBotSearch() {
+        if (!hasValidMove()) return;
+        const token = ++botToken;
+        botThinking = true;
+        setMessage(botMsg((isGenerating && generationKind==='bot' && lastBotNodes !== null ? nodesText() + '\n' : '') + 'Thinking…'));
+        const b = Int8Array.from(board.flat(), v => v === null ? -1 : v);
+        const think = () => botCall({id:token, n:SIZE, b, me:turn, opening:currentMoveIndex===0, ms:BOT_THINK_MS}, r => {
+            if (token !== botToken) return;
+            botThinking = false; clearMessage();
+            botFallback = r.engine === 'js';
+            if (r.p1 < 0) { stopGeneration(); return; }
+            const xy = p => [Math.floor(p/SIZE), p%SIZE];
+            commitMove(xy(r.p1), r.p2 < 0 ? null : xy(r.p2), r.picks);
+            lastBotNodes = r.nodes;
+            const more = isGenerating && generationKind==='bot' && !gameOver;
+            setMessage(botMsg(nodesText() + (more ? '\nThinking…' : '')));
+        });
+        // As White on the first reply (boards up to 9): swap if the bot would rather have Black.
+        if (canPieSwap(true) && SIZE <= 9) botCall({id:token, n:SIZE, b, swap:true, ms:60}, r => {
+            if (token !== botToken) return;
+            botFallback = r.engine === 'js';
+            if (!r.swap) { think(); return; }
+            botThinking = false; clearMessage(); performPieSwap(true, true);
+            setMessage(botMsg(isGenerating && generationKind==='bot' ? 'Thinking…' : 'The bot swapped. You are White now.'));
+        });
+        else think();
+    }
+
     function makeBotReply() {
-        if (!botReply || gameOver || isGenerating) return;
-        if (!playRandomMove()) return;
-        renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
+        if (!botReply || gameOver || isGenerating || botThinking || awaitingSecondStone || awaitingCascadeRemoval) return;
+        startBotSearch();
     }
 
     const DICE_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><rect x="2" y="2" width="20" height="20" rx="3"/><circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="7" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>`;
+    // Bot game button: popcorn (sit back and watch the bot play itself).
+    const BOTGAME_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><path d="M6.3 11.5 A3.1 3.1 0 0 1 6.6 5.44 A3.1 3.1 0 0 1 12 3.04 A3.1 3.1 0 0 1 17.4 5.44 A3.1 3.1 0 0 1 17.7 11.5"/><path d="M5.5 11.5 H18.5 L17 21.98 H7 Z"/><line x1="9.9" y1="11.5" x2="10.3" y2="21.98"/><line x1="14.1" y1="11.5" x2="13.7" y2="21.98"/></svg>`;
     const STOP_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:block;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`;
 
     function fixSquareButtons() {
@@ -923,7 +1421,7 @@
     function fixSaveLoadWidths() {
         for (const [id, label] of [['save-options', 'Save'], ['load-options', 'Load']]) {
             const sel = document.getElementById(id);
-            const clone = sel.cloneNode(false);
+            const clone = sel.cloneNode(false); // no children
             const opt = document.createElement('option');
             opt.textContent = label;
             clone.appendChild(opt);
@@ -938,29 +1436,52 @@
     function stopGeneration() {
         if (generationInterval) {
             clearInterval(generationInterval); generationInterval=null; isGenerating=false;
-            const r=document.getElementById('random-button');
+            if (generationKind==='bot') { cancelBot(); if (lastBotNodes !== null) setMessage(botMsg(nodesText())); }
+            const r=document.getElementById('random-button'), t=document.getElementById('bot-game-button');
             r.innerHTML=DICE_SVG; r.setAttribute('onmousedown','generateRandomGame()');
-            r.title=r.dataset.tooltip='Generate random game';
+            r.title=r.dataset.tooltip='Generate random game (R)';
+            t.innerHTML=BOTGAME_SVG; t.setAttribute('onmousedown','generateBotGame()');
+            t.title=t.dataset.tooltip='Generate bot game (T)';
             updateReplayButtons(); renderBoard();
         }
     }
 
     function generateRandomGame() {
         if (isGenerating) { stopGeneration(); return; }
-        cancelSecondStone();
+        cancelBot();
+        if (awaitingSecondStone || awaitingCascadeRemoval) loadGameState(gameHistory[currentMoveIndex]);
         if (gameOver) resetGame(SIZE);
-        isGenerating=true;
+        isGenerating=true; generationKind='random';
         const r=document.getElementById('random-button');
         r.innerHTML=STOP_SVG;
-        r.title=r.dataset.tooltip='Stop generation';
+        r.title=r.dataset.tooltip='Stop generation (R)';
         r.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
 
         generationInterval=setInterval(()=>{
-            if (gameOver) { stopGeneration(); return; }
-            if (!playRandomMove()) { stopGeneration(); return; }
-            renderBoard(); updateStatus(); updateReplayButtons(); updateLastMoveDisplay();
-            if (gameOver) stopGeneration();
+            if (canPieSwap(true) && Math.random()<0.5) performPieSwap(true, true);
+            else if (gameOver || !playRandomBotMove() || gameOver) stopGeneration();
         },1);
+    }
+
+    // Like generateRandomGame, but every move is the smart bot's (the same search as the Bot reply button),
+    // playing both colours until the game ends or the button is pressed again.
+    function generateBotGame() {
+        if (isGenerating) { stopGeneration(); return; }
+        cancelBot();
+        if (awaitingSecondStone || awaitingCascadeRemoval) loadGameState(gameHistory[currentMoveIndex]);
+        if (gameOver) resetGame(SIZE);
+        isGenerating=true; generationKind='bot'; lastBotNodes = null;
+        const t=document.getElementById('bot-game-button');
+        t.innerHTML=STOP_SVG;
+        t.title=t.dataset.tooltip='Stop generation (T)';
+        t.setAttribute('onmousedown','stopGeneration()'); updateReplayButtons();
+
+        generationInterval=setInterval(()=>{
+            if (gameOver || gameHistory.length > SIZE*SIZE*6) { stopGeneration(); return; }
+            if (botThinking) return;                    // a search is running: wait for its move
+            if (!hasValidMove()) { stopGeneration(); return; }
+            startBotSearch();
+        },30);
     }
 
     // ── Save / Load ──
@@ -978,7 +1499,8 @@
         const moves=[SIZE+'x'+SIZE];
         for (let i=1;i<gameHistory.length;i++) {
             const st=gameHistory[i], prev=gameHistory[i-1];
-            if (st.initialX!=null) {
+            if (st.lastWasPieSwap) moves.push('WSwap');
+            else if (st.initialX!=null) {
                 const p=prev.turn===0?'B':'W';
                 let mv=p+String.fromCharCode(97+st.initialY)+(SIZE-st.initialX);
                 if (st.secondX!=null)
@@ -991,8 +1513,122 @@
         return moves.join(' ');
     }
 
+    // ── Compact binary link encoding ──
+    // Layout: [5 bits size-3][12 bits moveCount], then per move: point, direction (0 = one stone,
+    // 1-4 = n s w e), 6-bit count of hand-picked removals, and their points.
+
+    class BitWriter {
+        constructor() { this.bytes=[]; this.cur=0; this.nbits=0; }
+        writeBits(value, n) {
+            for (let i=n-1;i>=0;i--) {
+                this.cur=(this.cur<<1)|((value>>i)&1); this.nbits++;
+                if (this.nbits===8) { this.bytes.push(this.cur); this.cur=0; this.nbits=0; }
+            }
+        }
+        finish() {
+            if (this.nbits>0) { this.bytes.push(this.cur<<(8-this.nbits)); this.cur=0; this.nbits=0; }
+            return new Uint8Array(this.bytes);
+        }
+    }
+
+    class BitReader {
+        constructor(bytes) { this.bytes=bytes; this.pos=0; }
+        readBits(n) {
+            let v=0;
+            for (let i=0;i<n;i++) {
+                const byteIdx=this.pos>>3, bitIdx=7-(this.pos&7);
+                v=(v<<1)|((this.bytes[byteIdx]>>bitIdx)&1);
+                this.pos++;
+            }
+            return v;
+        }
+    }
+
+    function bytesToBase64Url(bytes) {
+        let binary='';
+        for (let i=0;i<bytes.length;i++) binary+=String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
+
+    function base64UrlToBytes(str) {
+        let b64=str.replace(/-/g,'+').replace(/_/g,'/');
+        while (b64.length%4) b64+='=';
+        const binary=atob(b64);
+        const bytes=new Uint8Array(binary.length);
+        for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+        return bytes;
+    }
+
+    function packGameRecordText(text) {
+        const [dim, ...moves] = text.trim().split(/\s+/);
+        const size = parseInt(dim), bits = Math.ceil(Math.log2(size*size)), w = new BitWriter();
+        const idx = (col, row) => (size-parseInt(row))*size + col.charCodeAt(0)-97;
+        w.writeBits(size-3,5); w.writeBits(moves.length,12);
+        for (const mv of moves) {
+            if (mv === 'WSwap') { w.writeBits(0,bits); w.writeBits(7,3); w.writeBits(0,6); continue; }
+            const [first, ...rem] = mv.slice(1).split('-');
+            const [,col,row,dir] = first.match(/^([a-z])(\d+)([nswe])?$/);
+            w.writeBits(idx(col,row),bits);
+            w.writeBits(dir ? 'nswe'.indexOf(dir)+1 : 0, 3);
+            w.writeBits(rem.length,6);
+            for (const r of rem) w.writeBits(idx(r[0], r.slice(1)),bits);
+        }
+        return w.finish();
+    }
+
+    function unpackGameRecordBytes(bytes) {
+        const r = new BitReader(bytes), size = r.readBits(5)+3, count = r.readBits(12);
+        const bits = Math.ceil(Math.log2(size*size)), moves = [size+'x'+size];
+        const name = p => String.fromCharCode(97+p%size) + (size-Math.floor(p/size));
+        for (let i=0, turns=0;i<count;i++) {
+            const point = r.readBits(bits), dir = r.readBits(3);
+            if (dir === 7) { r.readBits(6); moves.push('WSwap'); continue; }
+            let mv = (turns++%2 ? 'W' : 'B') + name(point);
+            if (dir) mv += 'nswe'[dir-1];
+            for (let k=r.readBits(6);k>0;k--) mv += '-' + name(r.readBits(bits));
+            moves.push(mv);
+        }
+        return moves.join(' ');
+    }
+
+    function generateGameLink() {
+        const bytes=packGameRecordText(generateGameRecordText());
+        const encoded=bytesToBase64Url(bytes);
+        return window.location.origin+window.location.pathname+'#g='+encoded;
+    }
+
+    function extractEncodedFromInput(input) {
+        const t=(input||'').trim();
+        const m=t.match(/(?:^|[#&?])g=([A-Za-z0-9_-]+)/);
+        if (m) return m[1];
+        return t; // assume the raw encoded string was pasted
+    }
+
+    function loadGameFromLinkText(input) {
+        const encoded=extractEncodedFromInput(input);
+        if (!encoded) { setMessage("Error: No game link found."); return false; }
+        try {
+            const text=unpackGameRecordBytes(base64UrlToBytes(encoded));
+            return processGameRecordText(text);
+        } catch (e) {
+            setMessage("Error: Invalid game link.");
+            return false;
+        }
+    }
+
+    function tryLoadFromUrlHash() {
+        if (location.hash && location.hash.slice(1).startsWith('g=')) {
+            loadGameFromLinkText(location.hash.slice(1));
+        }
+    }
+
     function handleSave() {
         const sel=document.getElementById('save-options'), opt=sel.value; if (!opt) return;
+        if (opt==='link') {
+            const url=generateGameLink();
+            navigator.clipboard.writeText(url).then(()=>setMessage('Link copied to clipboard!'));
+            sel.value=''; return;
+        }
         const text=generateGameRecordText();
         if (opt==='file') {
             const a=document.createElement('a');
@@ -1008,6 +1644,7 @@
         const sel=document.getElementById('load-options'), opt=sel.value;
         if (opt==='file') document.getElementById('load-input').click();
         else if (opt==='clipboard') navigator.clipboard.readText().then(t=>processGameRecordText(t));
+        else if (opt==='link') navigator.clipboard.readText().then(t=>loadGameFromLinkText(t));
         sel.value='';
     }
 
@@ -1025,6 +1662,11 @@
         for (let i=1;i<moves.length;i++) {
             const mv=moves[i]; if (!mv) continue;
 
+            if (mv === 'WSwap') {
+                if (tempTurn!==1 || currentMoveIndex!==1) { setMessage("Error: WSwap only legal as White's first move."); renderBoard(); return false; }
+                gameHistory.push(pieState()); currentMoveIndex++; continue;
+            }
+
             // Skip notation: just advance the turn
             if (/^[BW]-$/.test(mv)) { tempTurn = tempTurn===0?1:0; continue; }
 
@@ -1037,6 +1679,8 @@
             const x=ns-parseInt(row), y=col.charCodeAt(0)-97;
             if (x<0||x>=ns||y<0||y>=ns) { setMessage("Error: Move out of bounds: "+mv); renderBoard(); return false; }
             if (board[x][y]!==null) { setMessage("Error: Position occupied: "+mv); renderBoard(); return false; }
+
+            if (!dir && currentMoveIndex > 0 && !hasNoAdjacentEmpties(x,y)) { setMessage("Error: Illegal move: "+mv); renderBoard(); return false; }
 
             // Parse specified cascade removals from notation
             const specifiedRemovals=[];
@@ -1118,7 +1762,8 @@
         if (currentMoveIndex<=0||gameHistory.length<=1) { txt.textContent=''; btn.style.display='none'; return; }
         const rs=gameHistory[currentMoveIndex], prev=gameHistory[currentMoveIndex-1];
         const p=prev?(prev.turn===0?'B':'W'):'B';
-        if (!rs||rs.initialX==null) { txt.textContent=''; btn.style.display='none'; }
+        if (rs && rs.lastWasPieSwap) { txt.textContent='WSwap'; btn.style.display='inline-flex'; }
+        else if (!rs||rs.initialX==null) { txt.textContent=''; btn.style.display='none'; }
         else {
             let mv=p+String.fromCharCode(97+rs.initialY)+(SIZE-rs.initialX);
             if (rs.secondX!=null) mv+=dirFromDelta(rs.secondX-rs.initialX, rs.secondY-rs.initialY);
@@ -1174,7 +1819,7 @@
             const tooltip=el.dataset.tooltip;
             if (!tooltip) return;
             const squareButton = el.classList.contains('sq');
-            if (squareButton||!wide) el.setAttribute('title',tooltip);
+            if (squareButton||el.id==='board-size'||!wide) el.setAttribute('title',tooltip);
             else el.removeAttribute('title');
         });
     }
@@ -1196,8 +1841,22 @@
         }
     }
 
+    // ── Mouse cool-off ──
+    // Any mouse press (board points, buttons, selects) within 100 ms of the previous accepted press
+    // is ignored, so an accidental quick second click can't trigger a second action (a swap right
+    // after a placement, a cancel, a tile pick...). Set CLICK_COOLOFF_MS to 0 to switch it off.
+    const CLICK_COOLOFF_MS = 100;
+    let lastMouseDown = -Infinity;
+    window.addEventListener('mousedown', e => {
+        const now = performance.now();
+        if (now - lastMouseDown < CLICK_COOLOFF_MS) { e.stopPropagation(); e.preventDefault(); return; }
+        lastMouseDown = now;
+    }, true);   // capture phase: runs before any onmousedown handler on the target
+
     // ── Init ──
     resetGame(SIZE); updateButtonTooltips(); adjustHeaderLayout(); fixSquareButtons(); fixSaveLoadWidths();
+    tryLoadFromUrlHash();
+    window.addEventListener('hashchange', tryLoadFromUrlHash);
     document.getElementById('copy-move').addEventListener('mousedown', copyLastMove);
 
     [document.getElementById('board-size'),document.getElementById('save-options'),document.getElementById('load-options')].forEach(sel=>{
@@ -1205,7 +1864,8 @@
     });
 
     window.addEventListener('resize',()=>{
-        initBoard(); renderBoard(); updateButtonTooltips(); fixSquareButtons(); fixSaveLoadWidths();
+        initBoard(); renderBoard(); updateButtonTooltips();
+        if (awaitingSecondStone) highlightSecondStoneOptions(); else if (awaitingCascadeRemoval) setCascadeHighlights(getNakedDiagonals()); fixSquareButtons(); fixSaveLoadWidths();
         adjustHeaderLayout();
     });
 
@@ -1218,7 +1878,7 @@
 
     window.addEventListener('keydown',e=>{
         const ae=document.activeElement, inp=ae.tagName==='INPUT'||ae.tagName==='SELECT'||ae.tagName==='TEXTAREA';
-        const keys=['r','b','i','o','a','s','x','z','c','arrowup','arrowdown','arrowleft','arrowright'];
+        const keys=['r','t','b','i','o','a','s','x','z','w','q','c','arrowup','arrowdown','arrowleft','arrowright'];
         if (inp&&ae.tagName==='SELECT'&&['ArrowUp','ArrowDown','Space'].includes(e.key)) {}
         else if (inp&&e.key.toLowerCase()==='c'&&(e.metaKey||e.ctrlKey)) {}
         else if (keys.includes(e.key.toLowerCase())) e.preventDefault();
@@ -1226,6 +1886,7 @@
         const bss=document.getElementById('board-size');
         switch(e.key.toLowerCase()) {
             case 'r': isGenerating?stopGeneration():generateRandomGame(); break;
+            case 't': isGenerating?stopGeneration():generateBotGame(); break;
             case 'b': toggleBotReply(); break;
             case 'i': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.max(0,bss.selectedIndex-1);bss.dispatchEvent(new Event('change'));} break;
             case 'o': if(bss&&document.activeElement!==bss){bss.selectedIndex=Math.min(bss.options.length-1,bss.selectedIndex+1);bss.dispatchEvent(new Event('change'));} break;
@@ -1233,6 +1894,8 @@
             case 's': {const s=document.getElementById('save-options');if(s){s.value='file';s.dispatchEvent(new Event('change'));}} break;
             case 'z': {const l=document.getElementById('load-options');if(l){l.value='clipboard';l.dispatchEvent(new Event('change'));}} break;
             case 'x': {const s=document.getElementById('save-options');if(s){s.value='clipboard';s.dispatchEvent(new Event('change'));}} break;
+            case 'w': {const s=document.getElementById('save-options');if(s){s.value='link';s.dispatchEvent(new Event('change'));}} break;
+            case 'q': {const l=document.getElementById('load-options');if(l){l.value='link';l.dispatchEvent(new Event('change'));}} break;
             case 'c': copyLastMove(); break;
         }
         if (ae.tagName!=='SELECT'&&!inp) {
